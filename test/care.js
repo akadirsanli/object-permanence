@@ -1,0 +1,15 @@
+/* Is it careful with the graphics card? A slow one gets less to do, a crash
+   is remembered, a huge screen costs no more, menus idle. node test/care.js */
+'use strict';
+const { chromium } = require('playwright'), path = require('path'), url = 'file://' + path.resolve(__dirname, '..', 'index.html'), bad = []; const check = (n, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + n); if (!ok) bad.push(n); };
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), get = (p, f) => p.evaluate(f), save = o => `if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('latent','${JSON.stringify(o)}')}`;
+  const open = async (o, size, extra) => { const c = await b.newContext({ viewport: size || { width: 480, height: 270 }, deviceScaleFactor: extra || 1 }), p = await c.newPage(); p.on('pageerror', e => bad.push(e.message)); if (o) await p.addInitScript(save(o)); await p.goto(url); return p; };
+  await Promise.all([
+    (async () => { const p = await open({ tier: 2, alive: true }); check('after a crash it starts lighter', await get(p, () => LT.game.S.tier === 1 && LT.game.gfx.tier === 1 && !LT.game.S.alive)); await p.close(); })(),
+    (async () => { const p = await open({ gfx: 3, alive: true }); check('also when High was chosen by hand', await get(p, () => LT.game.gfx.tier === 1)); await p.close(); })(),
+    (async () => { const p = await open({ tier: 1 }); await get(p, () => { LT.game.gfx.timed = f => { LT.game.gfx.gpu = 30; LT.game.gfx.gpuN = 9; }; LT.game.start(0); }); await p.waitForTimeout(9000); check('a busy card gets less', await get(p, () => LT.game.gfx.tier === 0 && LT.game.gfx.scale < 1)); await get(p, () => { LT.game.gfx.timed = () => { LT.game.gfx.gpu = 1; }; }); await p.waitForTimeout(3000); check('and it does not go back and forth', await get(p, () => LT.game.gfx.tier === 0)); check('playing is marked', await get(p, () => JSON.parse(localStorage.latent).alive === true)); await p.reload(); check('leaving properly is not a crash', await get(p, () => LT.game.S.tier === 0 && !LT.game.S.alive)); await p.close(); })(),
+    (async () => { const p = await open({ tier: 1 }); await get(p, () => { LT.game.gfx.timed = () => { LT.game.gfx.gpu = 1; LT.game.gfx.gpuN = 9; }; LT.game.start(0); }); await p.waitForTimeout(5500); check('an idle card gets more', await get(p, () => LT.game.gfx.tier === 2)); const n = await get(p, async () => { LT.game.setMode('pause'); let n = 0; LT.game.gfx.timed = () => n++; await new Promise(r => setTimeout(r, 1000)); return n; }); check(`the menu draws ${n} times a second`, n <= 34); await p.close(); })(),
+    (async () => { const p = await open(null, { width: 1920, height: 1080 }, 2); const n = await get(p, () => LT.game.gfx.canvas.width * LT.game.gfx.canvas.height); check(`a 4K screen draws ${(n / 1e6).toFixed(1)} million pixels, not 8.3`, n < 1.2e6); await p.close(); })()]);
+  await b.close(); console.log(bad.length ? bad : 'careful enough'); process.exit(bad.length ? 1 : 0);
+})();

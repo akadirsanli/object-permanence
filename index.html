@@ -25,6 +25,7 @@
   <p id="caption" aria-live="polite"></p>
   <p id="note" role="status"></p>
   <div id="hint" role="status"><b id="hintN"></b><p id="hintT"></p><i id="hintK"></i></div>
+  <p id="speed" hidden></p>
   <div id="pin" hidden><i id="pinA"></i><b id="pinT"></b></div>
   <div id="tray" aria-label="Your prints"></div>
   <p id="keys"></p>
@@ -50,10 +51,10 @@
 </main>
 
 <section id="pause" class="sheet" hidden><h2>Paused</h2><nav><button id="pGo" type="button" class="big">Carry on</button><button id="pRe" type="button">Start this part again</button><button id="pFrames" type="button">Frames</button><button id="pSet" type="button">Settings</button><button id="pQuit" type="button">Title screen</button></nav>
-  <table><tbody><tr><td>W A S D</td><td>walk</td><td>Right mouse, C</td><td>raise the camera</td></tr><tr><td>Space</td><td>jump</td><td>Click</td><td>shoot, put a print down</td></tr><tr><td>Ctrl or Shift</td><td>crouch</td><td>Wheel, + and -</td><td>zoom the camera</td></tr><tr><td>1 to 5, wheel</td><td>hold a print up</td><td>Q E, tap or hold</td><td>turn the camera or the print</td></tr><tr><td>Z</td><td>undo</td><td>F</td><td>step into it</td></tr><tr><td>R</td><td>start this part again</td><td>X</td><td>throw it away</td></tr></tbody></table></section>
+  <table><tbody><tr><td>W A S D</td><td>walk</td><td>Right mouse, C</td><td>raise the camera</td></tr><tr><td>Space, hold</td><td>jump, keep jumping</td><td>Click</td><td>shoot, put a print down</td></tr><tr><td>Ctrl or Shift</td><td>crouch</td><td>Wheel, + and -</td><td>zoom the camera</td></tr><tr><td>1 to 5, wheel</td><td>hold a print up</td><td>Q E, tap or hold</td><td>turn the camera or the print</td></tr><tr><td>A or D in the air</td><td>turn the same way to gain speed</td><td></td><td></td></tr><tr><td>Z</td><td>undo</td><td>F</td><td>step into it</td></tr><tr><td>R</td><td>start this part again</td><td>X</td><td>throw it away</td></tr></tbody></table></section>
 <section id="frames" class="sheet" hidden><h2>The roll</h2><div id="strip"></div><nav><button id="fBack" type="button">Back</button></nav></section>
 <section id="settings" class="sheet" hidden><h2>Settings</h2>
-  <label>Sound<input id="sVol" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="sSens" type="range" min="0.3" max="2.5" step="0.1"></label><label>Brightness<input id="sBright" type="range" min="0.6" max="1.8" step="0.1"></label><label>Picture quality<input id="sQual" type="range" min="0.4" max="1.2" step="0.1"></label><label>Invert up and down<input id="sInv" type="checkbox"></label><label>Head movement<input id="sBob" type="checkbox"></label>
+  <label>Sound<input id="sVol" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="sSens" type="range" min="0.3" max="2.5" step="0.1"></label><label>Brightness<input id="sBright" type="range" min="0.6" max="1.8" step="0.1"></label><label>Graphics<select id="sGfx"><option value="0">Automatic</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select></label><label>Frames a second, at most<select id="sFps"><option value="60">60</option><option value="120">120</option><option value="999">As many as the screen has</option></select></label><label>Show speed<input id="sSpeed" type="checkbox"></label><label>Invert up and down<input id="sInv" type="checkbox"></label><label>Head movement<input id="sBob" type="checkbox"></label>
   <label>Full screen<input id="sFull" type="checkbox"></label>
   <nav><button id="sBack" type="button">Back</button></nav></section>
 

@@ -3,11 +3,11 @@
   'use strict';
   const LT = globalThis.LT, $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), manual = Q.has('manual');
   const KEY = 'latent', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
-  const S = Object.assign({ reached: 0, last: 0, vol: 0.8, sens: 1, qual: 1, inv: false, bob: true, bright: 1, full: true, shots: 0, done: false }), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private window */ } };
+  const S = Object.assign({ reached: 0, last: 0, vol: 0.8, sens: 1, gfx: 0, tier: 1, fps: 120, speed: true, alive: false, inv: false, bob: true, bright: 1, full: true, shots: 0, done: false }), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private window */ } };
   for (const [k_, v] of Object.entries(saved || {})) if (typeof v === typeof S[k_] && (typeof v !== 'number' || Number.isFinite(v))) S[k_] = v; // an old or damaged save must not stop the game
-  for (const k_ of ['reached', 'last']) S[k_] = LT.clamp(Math.round(S[k_]), 0, 7); S.vol = LT.clamp(S.vol, 0, 1); S.sens = LT.clamp(S.sens, 0.1, 5); S.qual = LT.clamp(S.qual, 0.3, 1.2); S.bright = LT.clamp(S.bright, 0.3, 3);
+  for (const k_ of ['reached', 'last']) S[k_] = LT.clamp(Math.round(S[k_]), 0, 7); S.vol = LT.clamp(S.vol, 0, 1); S.sens = LT.clamp(S.sens, 0.1, 5); S.gfx = LT.clamp(Math.round(S.gfx), 0, 3); S.tier = LT.clamp(Math.round(S.tier), 0, 2); if (![60, 120, 999].includes(S.fps)) S.fps = 120; S.bright = LT.clamp(S.bright, 0.3, 3);
   const audio = new LT.Sound(); audio.vol = S.vol;
-  let gfx, sim, mode = 'title', back = 'title', held = -1, ang = 0, spin = 0, spinT = 0, zoomNow = 1, low = false, raised = false, k = 0, lens = false, neg = false, bob = 0, bobK = 1, eyeY = 0, stepD = 0, noteT = 0, capQ = [], capT = 0, capOn = false, told = new Set(), fig = null, timer = 0, beepAt = 0, stuckT = 0, locked = false, everLocked = false, rmbAt = 0, lockAt = 0, cardT = 0, landK = 0, prints = new Map(), touching = false, endT = -1, endI = 0, lost = false, leaving = 0;
+  let fov = 0, tilt = 0, hopT = false, gfx, sim, mode = 'title', back = 'title', held = -1, ang = 0, spin = 0, spinT = 0, zoomNow = 1, low = false, raised = false, k = 0, lens = false, neg = false, bob = 0, bobK = 1, eyeY = 0, stepD = 0, noteT = 0, capQ = [], capT = 0, capOn = false, told = new Set(), fig = null, timer = 0, beepAt = 0, stuckT = 0, locked = false, everLocked = false, rmbAt = 0, lockAt = 0, cardT = 0, landK = 0, prints = new Map(), touching = false, endT = -1, endI = 0, lost = false, leaving = 0;
   const keys = new Set(), inp = { f: 0, r: 0, jump: false }, stick = { id: null, x: 0, y: 0, f: 0, r: 0 }, lookT = { id: null, x: 0, y: 0 }, pad = {};
   const finale = () => sim.level.meta.finale;
 
@@ -32,7 +32,7 @@
     if (held >= 0) { a('Click', 'put it down'); a('Q E', 'turn'); if (c.enter) a('F', 'step in'); a('X', 'throw away'); a('Right click', 'lower'); }
     else if (raised) { a('Click', c.bulb ? 'shoot, or hold to keep the shutter open' : 'shoot'); a('Wheel', 'zoom'); a('Q E', 'turn'); if (c.lens) a('T', lens ? (sim.st.era === 'now' ? '1989 lens on' : 'present lens on') : 'old lens'); if (c.negative) a('N', neg ? 'negative on' : 'negative'); a('Right click', 'lower'); }
     else if (sim.level.camera !== false) { if (sim.time < 14 && sim.level.index === 0) { a('W A S D', 'walk'); a('Space', 'jump'); } if (sim.level.index === 0 && (sim.time < 14 || sim.st.section === 1)) a('Ctrl or Shift', 'crouch'); a('Right click', 'camera'); if (sim.photos.length) a('1' + (sim.photos.length > 1 ? ' to ' + sim.photos.length : ''), 'hold a print up'); if (sim.stack.length) a('Z', 'undo'); }
-    else if (nearCam() && !timer) a('F', 'set the timer');
+    else if (nearCam() && !timer) a('F', 'set the timer'); else if (sim.time < 22) { a('Hold Space', 'keep jumping'); a('A or D', 'in the air, turn the same way to go faster'); }
     const s = out.map(e => e.join()).join(); if (s === helpKeys.s) return; helpKeys.s = s; const P = $('keys'); P.textContent = ''; for (const [x, t] of out) { const e = document.createElement('span'), q = document.createElement('kbd'); q.textContent = x; e.append(q, t); P.append(e); }
     const on = (id, v) => show(id, v), cam = sim.level.camera !== false; on('tFire', raised || held >= 0 || (nearCam() && !timer)); $('tFire').textContent = held >= 0 ? 'Put down' : cam ? 'Shoot' : 'Timer'; on('tCam', cam); $('tCam').textContent = raised || held >= 0 ? 'Lower' : 'Camera'; on('tTurn', held >= 0 || raised); on('tZoom', raised); on('tStep', held >= 0 && c.enter); on('tDrop', held >= 0); on('tLens', raised && c.lens); on('tNeg', raised && c.negative); on('tUndo', !!sim.stack.length); $('tLens').className = lens ? 'on' : ''; $('tNeg').className = neg ? 'on' : ''; $('tLens').textContent = sim.st.era === 'now' ? '1989' : 'Now';
   }
@@ -106,7 +106,7 @@
   /* ---------- what the rules report ---------- */
   function events() {
     for (const { name, data } of sim.events.splice(0)) switch (name) {
-      case 'jump': audio.play('jump'); break; case 'land': audio.play('land', data); landK = Math.min(0.12, Math.abs(data) * 0.011); break; case 'fell': audio.play('fell'); blink('shut'); break;
+      case 'jump': audio.play('jump', rush()); break; case 'land': audio.play('land', data); landK = Math.min(0.12, Math.abs(data) * 0.011); break; case 'fell': audio.play('fell'); blink('shut'); break;
       case 'full': note('Your pocket is full. Throw one away with X while you hold it up.'); audio.play('no'); break;
       case 'crowded': note('No room. You would be standing inside something.'); audio.play('no'); break; case 'nothing': audio.play('no'); break;
       case 'shot': did('shoot'); break;
@@ -127,10 +127,10 @@
     if (!quiet) { S.last = i; S.reached = Math.max(S.reached, i); keep(); }
   }
   function start(i) {
-    audio.start(); audio.startMusic(0.6); load(i); low = false; $('tLow').className = ''; const m = sim.level.meta; $('cardN').textContent = m.frame; $('cardT').textContent = m.name; show('cardT', !!m.name); $('card').className = ''; show('card', true); cardT = 1.9; setMode('play');
+    if (!manual) { S.alive = true; keep(); } audio.start(); audio.startMusic(0.6); load(i); low = false; $('tLow').className = ''; const m = sim.level.meta; $('cardN').textContent = m.frame; $('cardT').textContent = m.name; show('cardT', !!m.name); $('card').className = ''; show('card', true); cardT = 1.9; setMode('play');
   }
   function setMode(m) {
-    mode = m; for (const id of ['title', 'pause', 'frames', 'settings', 'end']) show(id, m === id); const play = m === 'play'; show('hud', play); show('dot', play); show('touch', play && touching); if (!play) { keys.clear(); spin = 0; inp.jump = false; $('pin').hidden = true; }
+    mode = m; for (const id of ['title', 'pause', 'frames', 'settings', 'end']) show(id, m === id); const play = m === 'play'; show('hud', play); show('dot', play); show('touch', play && touching); if (!play) { keys.clear(); hopT = false; spin = 0; inp.jump = false; $('pin').hidden = true; }
     if (play) { stick.id = lookT.id = null; stick.f = stick.r = 0; $('stick').style.display = 'none'; lock(); fullscreen(); } else if (document.pointerLockElement) document.exitPointerLock(); audio.hush(m === 'pause' || ((m === 'settings' || m === 'frames') && back === 'pause'));
     const f = { title: 'mGo', pause: 'pGo', frames: 'fBack', settings: 'sBack' }[m]; if (f && !touching) $(f).focus({ preventScroll: true });
     if (m === 'title') $('mGo').textContent = S.last > 0 && !S.done ? 'Go back in, frame ' + LT.LEVELS[S.last].frame : 'Go in';
@@ -190,19 +190,21 @@
     v.addEventListener('pointermove', e => { if (e.pointerId === stick.id) { let x = (e.clientX - stick.x) / 50, y = (e.clientY - stick.y) / 50; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.r = x; stick.f = -y; $('stick').firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; } else if (e.pointerId === lookT.id) { look(e.clientX - lookT.x, e.clientY - lookT.y, 2.1); lookT.x = e.clientX; lookT.y = e.clientY; } });
     const up = e => { if (e.pointerId === stick.id) { stick.id = null; stick.f = stick.r = 0; $('stick').style.display = 'none'; } if (e.pointerId === lookT.id) lookT.id = null; }; v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
     const tb = (id, dn, u) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode === 'play') dn(); }); if (u) for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, u); };
-    tb('tFire', fireDown, fireUp); tb('tJump', () => { inp.jump = true; }); tb('tCam', () => { if (held >= 0) hold(-1); else raise(!raised); }); tb('tTurn', () => spinOn(1), () => spinOff(1)); tb('tZoom', () => { if (sim.zoom >= 4) sim.setZoom(1); else zoomBy(sim.zoom < 2 ? 0.5 : 1); }); tb('tLow', () => { low = !low; $('tLow').className = low ? 'on' : ''; }); tb('tStep', stepIn); tb('tDrop', () => { if (held >= 0) sim.drop(held); }); tb('tLens', lensKey); tb('tNeg', negKey); tb('tUndo', undo);
+    tb('tFire', fireDown, fireUp); tb('tJump', () => { inp.jump = true; hopT = true; }, () => { hopT = false; }); tb('tCam', () => { if (held >= 0) hold(-1); else raise(!raised); }); tb('tTurn', () => spinOn(1), () => spinOff(1)); tb('tZoom', () => { if (sim.zoom >= 4) sim.setZoom(1); else zoomBy(sim.zoom < 2 ? 0.5 : 1); }); tb('tLow', () => { low = !low; $('tLow').className = low ? 'on' : ''; }); tb('tStep', stepIn); tb('tDrop', () => { if (held >= 0) sim.drop(held); }); tb('tLens', lensKey); tb('tNeg', negKey); tb('tUndo', undo);
     // menus
     const on = (id, f) => $(id).addEventListener('click', f); on('mGo', () => start(S.done ? 0 : S.last)); on('mFrames', () => { back = 'title'; setMode('frames'); }); on('mSet', () => { back = 'title'; setMode('settings'); }); on('pGo', resume); on('pRe', () => { resume(); restart(); }); on('pFrames', () => { back = 'pause'; setMode('frames'); }); on('pSet', () => { back = 'pause'; setMode('settings'); }); on('pQuit', () => { load(S.last, true); setMode('title'); }); on('fBack', () => setMode(back)); on('sBack', () => setMode(back)); on('bHint', hint); on('bMenu', pause); on('eGo', () => { load(0, true); S.last = 0; keep(); setMode('title'); });
-    const set = (id, k_, f) => { const e = $(id), box = e.type === 'checkbox'; if (box) e.checked = S[k_]; else e.value = S[k_]; e.addEventListener('input', () => { S[k_] = box ? e.checked : +e.value; keep(); if (f) f(); }); }; set('sVol', 'vol', () => audio.volume(S.vol)); set('sSens', 'sens'); set('sQual', 'qual', () => { gfx.scale = S.qual; layout(); }); set('sInv', 'inv'); set('sBob', 'bob'); set('sBright', 'bright', () => { gfx.bright = S.bright; }); set('sFull', 'full', () => { if (!S.full && document.fullscreenElement) document.exitFullscreen(); });
+    const set = (id, k_, f) => { const e = $(id), box = e.type === 'checkbox'; if (box) e.checked = S[k_]; else e.value = S[k_]; e.addEventListener('input', () => { S[k_] = box ? e.checked : +e.value; keep(); if (f) f(); }); }; set('sVol', 'vol', () => audio.volume(S.vol)); set('sSens', 'sens'); for (const [id, k_, f] of [['sGfx', 'gfx', () => { ceiling = 2; quality(); }], ['sFps', 'fps']]) { $(id).value = S[k_]; $(id).addEventListener('change', () => { S[k_] = +$(id).value; if (f) f(); keep(); }); } set('sSpeed', 'speed'); set('sInv', 'inv'); set('sBob', 'bob'); set('sBright', 'bright', () => { gfx.bright = S.bright; }); set('sFull', 'full', () => { if (!S.full && document.fullscreenElement) document.exitFullscreen(); });
   }
   function gamepad(dt) {
     const g = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.connected && p.axes.length > 3); if (!g) return null; const b = i => !!(g.buttons[i] && g.buttons[i].pressed), hit = i => { const n = b(i), w = pad[i]; pad[i] = n; return n && !w; }, z = v => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84);
     if (hit(9)) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); } if (mode !== 'play') { if (mode === 'title' && hit(0)) $('mGo').click(); return null; }
-    look(z(g.axes[2]) * dt * 1100, z(g.axes[3]) * dt * 800, 1); if (hit(0)) inp.jump = true; if (hit(6)) { if (held >= 0) hold(-1); else raise(!raised); } const f = b(7); if (f && !pad.f) fireDown(); if (!f && pad.f) fireUp(); pad.f = f; if (hit(5)) raised ? zoomBy(0.5) : cycle(1); if (hit(4)) raised ? zoomBy(-0.5) : cycle(-1); const tn = b(2); if (tn && !pad.t) spinOn(1); if (!tn && pad.t) spinOff(1); pad.t = tn; if (hit(10)) low = !low; if (hit(3)) { if (sim.level.camera === false) startTimer(); else stepIn(); } if (hit(1)) { if (held >= 0) sim.drop(held); else undo(); } if (hit(12)) lensKey(); if (hit(13)) negKey(); if (hit(8)) hint();
+    look(z(g.axes[2]) * dt * 1100, z(g.axes[3]) * dt * 800, 1); if (hit(0)) inp.jump = true; pad.hop = b(0); if (hit(6)) { if (held >= 0) hold(-1); else raise(!raised); } const f = b(7); if (f && !pad.f) fireDown(); if (!f && pad.f) fireUp(); pad.f = f; if (hit(5)) raised ? zoomBy(0.5) : cycle(1); if (hit(4)) raised ? zoomBy(-0.5) : cycle(-1); const tn = b(2); if (tn && !pad.t) spinOn(1); if (!tn && pad.t) spinOff(1); pad.t = tn; if (hit(10)) low = !low; if (hit(3)) { if (sim.level.camera === false) startTimer(); else stepIn(); } if (hit(1)) { if (held >= 0) sim.drop(held); else undo(); } if (hit(12)) lensKey(); if (hit(13)) negKey(); if (hit(8)) hint();
     return { f: -z(g.axes[1]), r: z(g.axes[0]) };
   }
 
   /* ---------- time ---------- */
+  /* How far past running speed we are, 0 to 1. */
+  const rush = () => LT.clamp((Math.hypot(sim.vel[0], sim.vel[2]) - LT.K.SPEED * 1.04) / (LT.K.FAST - LT.K.SPEED), 0, 1);
   function step(dt) {
     gfx.time += dt; const g = gamepad(dt), K = c => (keys.has(c) ? 1 : 0); audio.update();
     if (cardT > 0) { cardT -= dt; if (cardT <= 0) { $('card').className = 'go'; setTimeout(() => { if (cardT <= 0) show('card', false); }, 900); } return; }
@@ -211,10 +213,11 @@
     if (mode !== 'play') return;
     if (leaving > 0) { leaving -= dt; if (leaving <= 0) start(Math.min(sim.level.index + 1, 7)); return; }
     inp.f = K('KeyW') + K('ArrowUp') - K('KeyS') - K('ArrowDown') + stick.f + (g ? g.f : 0); inp.r = K('KeyD') + K('ArrowRight') - K('KeyA') - K('ArrowLeft') + stick.r + (g ? g.r : 0);
-    inp.low = low || !!(K('ControlLeft') || K('ControlRight') || K('ShiftLeft') || K('ShiftRight')); spinStep(dt);
+    inp.hop = !!K('Space') || hopT || !!(g && pad.hop); inp.low = low || !!(K('ControlLeft') || K('ControlRight') || K('ShiftLeft') || K('ShiftRight')); spinStep(dt);
     const slow = raised || held >= 0 ? 0.62 : 1; inp.f = LT.clamp(inp.f, -1, 1) * slow; inp.r = LT.clamp(inp.r, -1, 1) * slow; const n = Math.max(1, Math.ceil(dt * 60 - 0.01)); let went = 0;
     for (let i = 0; i < n; i++) { went += sim.step(dt / n, inp); inp.jump = false; }
     events(); if (!sim || leaving > 0) return;
+    const fast = raised || held >= 0 ? 0 : rush(); fov += (fast - fov) * Math.min(1, dt * 6); tilt += ((sim.grounded || raised || held >= 0 ? 0 : -inp.r * 0.022 * (S.bob ? 1 : 0)) - tilt) * Math.min(1, dt * 7); audio.wind(rush()); const sp = Math.hypot(sim.vel[0], sim.vel[2]), showS = S.speed && sp > 5.9 && !raised && held < 0; show('speed', showS); if (showS) { const T = sp.toFixed(1); if ($('speed').textContent !== T) $('speed').textContent = T; }
     if (sim.grounded) { stepD += went; bob += went * 2.1; if (stepD > 2.1) { stepD = 0; audio.play('step'); } }
     const still = raised || held >= 0 ? 0 : S.bob ? 1 : 0; bobK += (still * Math.min(1, went / dt / 5.5) - bobK) * Math.min(1, dt * 10); landK *= Math.exp(-dt * 9); zoomNow += ((raised ? sim.zoom : 1) - zoomNow) * Math.min(1, dt * 16); if (Math.abs(zoomNow - (raised ? sim.zoom : 1)) < 0.004) zoomNow = raised ? sim.zoom : 1; k += ((raised ? 1 : 0) - k) * Math.min(1, dt * 14); if (k < 0.01 && !raised) k = 0; const ey = sim.eye()[1]; eyeY = held >= 0 || raised ? eyeY + (ey - eyeY) * Math.min(1, dt * 30) : eyeY + (ey - eyeY) * Math.min(1, dt * (sim.grounded ? 16 : 60)); if (Math.abs(eyeY - ey) > 0.6) eyeY = ey + Math.sign(eyeY - ey) * 0.6;
     if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on'); captions(dt); helpKeys(); helpStep(dt); gfx.tick(sim.st.t);
@@ -227,22 +230,32 @@
       if (timer <= 0) { timer = 0; const m = sim.level.mark, ok = Math.hypot(sim.pos[0] - m[0], sim.pos[2] - m[2]) < 1.5; if (ok) ending(); else { blink('white'); audio.play('shut'); say(['There’s nobody in that one. Try again.']); } }
     }
   }
+  const LQ = 0.7; // the old lens draws the world a second time, so a little softer
   function draw() {
-    const cv = gfx.canvas, w = cv.width, h = cv.height, wide = LT.Gfx.tan(w / h), tan = wide.map(v => v / zoomNow), frame = wide.map(v => LT.K.T / v), st = sim.st; let e = sim.eye(), yaw = sim.yaw, pitch = sim.pitch, roll = 0;
+    const cv = gfx.canvas, w = cv.width, h = cv.height, wide = LT.Gfx.tan(w / h), tan = wide.map(v => v / zoomNow * (raised || held >= 0 ? 1 : 1 + fov * 0.16)), frame = wide.map(v => LT.K.T / v), st = sim.st; let e = sim.eye(), yaw = sim.yaw, pitch = sim.pitch, roll = 0;
     if (mode === 'title') { const t = gfx.time * 0.05; e = [e[0] + Math.sin(t) * 2, e[1] + 0.4 + Math.sin(t * 1.7) * 0.2, e[2] - 1.6 - Math.sin(t * 0.7)]; yaw = Math.sin(t * 0.8) * 0.25 + 0.12; pitch = 0.03; }
-    else { e[1] = eyeY - landK + Math.sin(bob * 2) * 0.028 * bobK; e[0] += Math.cos(yaw) * Math.cos(bob) * 0.02 * bobK; e[2] += Math.sin(yaw) * Math.cos(bob) * 0.02 * bobK; roll = Math.cos(bob) * 0.0022 * bobK; }
+    else { e[1] = eyeY - landK + Math.sin(bob * 2) * 0.028 * bobK; e[0] += Math.cos(yaw) * Math.cos(bob) * 0.02 * bobK; e[2] += Math.sin(yaw) * Math.cos(bob) * 0.02 * bobK; roll = Math.cos(bob) * 0.0022 * bobK + tilt; }
     const o = { eye: e, yaw, pitch, roll, tan, w, h, era: st.era, mode: k > 0 ? 1 : 0, k, frame, frameRoll: sim.roll, neg: raised && neg, bulb: sim.exposing && sim.can.bulb ? 1 : 0, extra: raised && !lens ? sim.gathering() : null }; gfx.render(sim, o); pins(e, yaw, pitch, tan);
-    if (raised && lens && k > 0.5) { const R = LT.K.T / wide[1] * h / 2 * (Math.abs(Math.cos(sim.roll)) + Math.abs(Math.sin(sim.roll))), x0 = Math.max(0, Math.round(w / 2 - R)), y0 = Math.max(0, Math.round(h / 2 - R)), x1 = Math.min(w, Math.round(w / 2 + R)), y1 = Math.min(h, Math.round(h / 2 + R)); gfx.render(sim, Object.assign({}, o, { era: sim.other(), mode: 3, extra: sim.gathering(), scissor: [x0, y0, x1 - x0, y1 - y0] })); }
+    if (raised && lens && k > 0.5) { const R = LT.K.T / wide[1] * h / 2 * (Math.abs(Math.cos(sim.roll)) + Math.abs(Math.sin(sim.roll))), x0 = Math.max(0, Math.round(w / 2 - R)), y0 = Math.max(0, Math.round(h / 2 - R)), x1 = Math.min(w, Math.round(w / 2 + R)), y1 = Math.min(h, Math.round(h / 2 + R)); gfx.render(sim, Object.assign({}, o, { era: sim.other(), mode: 3, extra: sim.gathering(), pool: 'lens', w: Math.round(w * LQ), h: Math.round(h * LQ), out: [w, h], scissor: [x0, y0, x1 - x0, y1 - y0].map(v => Math.round(v * LQ)) })); }
   }
-  let trips = 0, prev = 0, slowN = 0, fastN = 0, auto = 1; function loop(now) {
-    requestAnimationFrame(loop); if (lost) return; const raw = (now - prev) / 1000, dt = Math.min(0.05, raw); prev = now; if (!(dt > 0)) return; try { step(dt); if (mode !== 'end') draw(); trips = 0; } catch (e) { console.error(e); if (++trips === 3 && mode === 'play') { try { load(sim.level.index); setMode('play'); note('Something went wrong, so this frame starts again.', 6); } catch (x) { console.error(x); } } if (trips > 60) { lost = true; $('failT').textContent = 'Something broke. Reload the page to carry on from this frame.'; show('fail', true); } }
-    if (mode === 'play' && raw < 0.4) { if (raw > 0.024) slowN++; else fastN++; if (slowN + fastN > 60) { if (slowN > 34 && auto > 0.5) { auto *= 0.86; if (auto < 0.8) { gfx.steps = 20; } gfx.scale = S.qual * auto; layout(); } slowN = fastN = 0; } }
+  /* Automatic graphics: start in the middle, step down as soon as the card
+     struggles, step up only where the browser tells how busy it is. */
+  let ceiling = 2, acc = 0, accN = 0;
+  function quality() { gfx.setTier(S.gfx ? S.gfx - 1 : S.tier); acc = accN = 0; layout(); }
+  function govern(raw) {
+    if (S.gfx || manual || raw > 0.4) return; const G_ = gfx.gpuN > 3 && gfx.gpu > 0 && gfx.gpu < 1000; acc += G_ ? gfx.gpu : raw * 1000; if (++accN < 50) return; const ms = acc / accN; acc = accN = 0;
+    if (ms > (G_ ? 9 : 23) && S.tier > 0) { S.tier--; ceiling = S.tier; keep(); quality(); } else if (ms > (G_ ? 9 : 26) && gfx.scale > 0.6) { gfx.scale *= 0.85; layout(); } else if (G_ && ms < 2.6 && S.tier < ceiling) { S.tier++; keep(); quality(); }
+  }
+  let trips = 0, prev = 0; function loop(now) {
+    requestAnimationFrame(loop); if (lost || now - prev < 1000 / (mode === 'play' || mode === 'end' ? S.fps : 30) - 2) return; const raw = (now - prev) / 1000, dt = Math.min(0.05, raw); prev = now; if (!(dt > 0)) return; try { step(dt); if (mode !== 'end') gfx.timed(draw); trips = 0; } catch (e) { console.error(e); if (++trips === 3 && mode === 'play') { try { load(sim.level.index); setMode('play'); note('Something went wrong, so this frame starts again.', 6); } catch (x) { console.error(x); } } if (trips > 60) { lost = true; $('failT').textContent = 'Something broke. Reload the page to carry on from this frame.'; show('fail', true); } }
+    if (mode === 'play' && cardT <= 0) govern(raw);
   }
 
   function boot() {
     try { gfx = new LT.Gfx($('view')); } catch (e) { $('failT').textContent = e.message; show('fail', true); show('title', false); return; }
-    gfx.scale = S.qual; gfx.bright = S.bright; if (Q.has('low')) { gfx.scale = 0.4; gfx.samples = 1; gfx.steps = 12; }
-    $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; $('pin').hidden = true; note('The graphics stopped. Starting them again…', 60); setTimeout(() => location.reload(), 5000); }); $('view').addEventListener('webglcontextrestored', () => location.reload());
+    gfx.bright = S.bright; if (S.alive && !manual) { S.tier = Math.max(0, S.tier - 1); ceiling = S.tier; if (S.gfx > 1) S.gfx--; } // last time ended without a goodbye: go easier on the card
+    S.alive = false; keep(); if (Q.has('low')) { gfx.setTier(0); gfx.scale = 0.4; } else quality(); addEventListener('pagehide', () => { S.alive = false; keep(); });
+    $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; S.tier = 0; if (S.gfx > 1) S.gfx = 1; keep(); $('pin').hidden = true; note('The graphics stopped. Starting them again…', 60); setTimeout(() => location.reload(), 5000); }); $('view').addEventListener('webglcontextrestored', () => location.reload());
     bind(); layout(); load(S.done ? 0 : S.last, true); setMode('title');
     const G = LT.game = { step, draw, start, load, hold, raise, turn, zoomBy, hint, fireDown, fireUp, stepIn, lensKey, negKey, setMode, startTimer, audio, S }; Object.defineProperties(G, { sim: { get: () => sim }, mode: { get: () => mode }, held: { get: () => held }, gfx: { get: () => gfx }, timer: { get: () => timer } });
     if (document.fonts && document.fonts.load) document.fonts.load('92px Michroma').then(() => gfx.signs(sim.level)).catch(() => {});

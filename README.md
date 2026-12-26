@@ -30,6 +30,7 @@ To run it from your own copy, download the repository and open `index.html`. `no
 | | Mouse and keyboard | Gamepad |
 |---|---|---|
 | Walk, jump | W A S D, Space | Left stick, A |
+| Keep jumping | Hold Space | Hold A |
 | Crouch | Ctrl or Shift | Left stick click |
 | Raise the camera | Right mouse or C | Left trigger |
 | Zoom the camera | Wheel, or + and - | Bumpers |
@@ -45,6 +46,14 @@ To run it from your own copy, download the repository and open `index.html`. `no
 Browsers close a tab on Ctrl+W. The game goes full screen so that Ctrl and W are safe together in Chrome and Edge; elsewhere, crouch with Shift.
 
 On a phone or tablet the left side of the screen walks, the right side looks, and there are buttons for the rest.
+
+## Bunny hopping
+
+The air follows the same rule as Counter-Strike. Jump, let go of W, hold A or D and turn the view the same way: the jump bends and you gain speed, from 5.5 up to 9.5 metres a second. Jump again as you land, or just hold Space, and you keep it. The last frame is a long run over the roofs.
+
+## If it runs badly
+
+Graphics are automatic: the game draws a limited number of pixels however large the screen is, does less when the card is busy, and starts lighter after a crash. Settings has Low, Medium and High, and a limit on frames a second.
 
 ## What film can hold
 
@@ -70,6 +79,8 @@ A photograph is the part of the world inside the camera's view, cut out with six
 node test/solve.js     # solves every frame against the real rules
 node test/play.js      # plays the page in a browser (needs Playwright)
 node test/hints.js     # follows the hints to the letter
+node test/hop.js       # hops as fast as possible, and must not get past a puzzle
+node test/care.js      # checks that a busy graphics card gets less to do
 node test/fuzz.js      # plays badly on purpose, against the rules
 node test/monkey.js    # plays badly on purpose, in the page
 node test/shots.js     # retakes the pictures above

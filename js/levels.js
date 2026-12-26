@@ -49,7 +49,7 @@
     const L = level(); L.look = { top: '#2b4a8c', hor: '#f08aa8', glow: '#ff5a94', key: '#ffc0a8', keyPower: 1.5, dir: [0.5, 0.55, 0.45], rain: 1, fog: 0.007, amb: 1.0, exp: 1.28 };
     L.start = [0, 0, -1.4, 0, 0]; const R = '#ff3b30', Y = '#ffc400', M = '#ff2e88', A = '#38e8ff';
     L.pad(-6, 18, -10, 0); L.b(-6, 0, -0.4, 18, 5, 0); L.b(-6.4, DEEP, -10, -6, 2.4, 0);
-    L.pad(12, 16, -24, -20.4); L.pad(-6, 6, -30, -20);
+    L.pad(12, 16, -24, -20.4); L.pad(-6, 6, -30, -20); L.b(6, DEEP, -30, 6.4, 4.4, -20);
     L.p(12.4, -0.28, -20.38, 14.6, 0, -10.02, R); for (const x of [12.45, 14.5]) L.p(x, 0, -20.38, x + 0.05, 0.06, -10.02, '#ffffff', 2);
     L.light(13.5, 3.4, -13, '#ff8a70', 9); L.b(13.3, 6.2, -24, 13.7, 6.6, -20, { mat: 0 });
     L.sign('NO WAY ACROSS', 14, 3.2, -23.9, [0, 0, 1], 0.42, M); L.b(12, 0, -24.4, 16, 5.2, -24);
@@ -76,9 +76,9 @@
   LEVELS.push({ frame: 30, name: 'Quarter Turn', build() {
     const L = level(); L.look = { top: '#7a5a52', hor: '#ffb45e', glow: '#ff9a3c', key: '#ffdca0', keyPower: 2.4, dir: [-0.55, 0.6, 0.4], rain: 0, fog: 0.009, dust: 1, amb: 1.0, exp: 1.14 };
     L.can = {}; L.start = [0, 0, -1.4, 0, 0]; const T = '#12c4b0', W = '#fff0d8', O = '#ff7a1a', A = '#ffd9a0';
-    L.pad(-14, 8, -10, 0); L.pad(-14, -10, -15.4, -10); L.b(-14, 0, -0.4, 8, 5, 0); L.b(-14.5, DEEP, -15.4, -14, 1, 0); L.pad(-8, 8, -29, -19);
+    L.pad(-14, 8, -10, 0); L.pad(-14, -10, -15.4, -10); L.b(-14, 0, -0.4, 8, 5, 0); L.b(-14.5, DEEP, -15.4, -14, 1, 0); L.pad(-1.7, 8, -29, -19);
     L.p(17, -9, -5.2, 19.2, 12, -4.8, T); for (const y of [-4, 0, 4, 8]) L.p(16.98, y, -5.22, 19.22, y + 0.14, -4.78, W, 2); L.light(15, 3, -2.4, '#7fffe8', 12); L.light(15, 7, -8, '#7fffe8', 7);
-    tube(L, -10, -0.12, -10.02, 8, -0.04, -9.98, O); tube(L, -8, -0.12, -19.02, 8, -0.04, -18.98, O);
+    tube(L, -10, -0.12, -10.02, 8, -0.04, -9.98, O); tube(L, -1.7, -0.12, -19.02, 8, -0.04, -18.98, O);
     L.light(-4, 3.4, -7, O, 9); L.light(-12, 2.6, -13, A, 5); L.light(4, 3.4, -21, A, 8);
     L.scanner(-29, 0);
     L.pad(-24, 8, -41, -29.8); L.pad(-24, 8, -54, -41, 4); L.b(8, DEEP, -54, 8.6, 10, -29.8); L.b(-24.6, DEEP, -54, -24, 10, -29.8);
@@ -119,7 +119,7 @@
     tube(L, -8, -0.12, -10.02, 10, -0.04, -9.98, Y); tube(L, -8, -0.12, -28.02, 4, -0.04, -27.98, Y);
     L.light(-3, 3.4, -7, Y, 6); L.light(12, 3, -13, M, 7); L.light(0, 3.4, -31, '#7dffd0', 9); L.light(6, 1.5, -15, W, 5);
     L.oz = -8; L.scanner(-30, 0, { w: 30 });
-    L.pad(-20, 6, -43, -30.8); L.pad(-8, 6, -58, -43, 4.4); L.b(6, DEEP, -58, 6.6, 10, -30.8); L.b(-20.5, DEEP, -43, -20, 1, -30.8);
+    L.pad(-20, 6, -43, -30.8); L.pad(-8, 6, -58, -43, 4.4); L.b(-8.4, DEEP, -58, -8, 9.4, -43); L.b(6, DEEP, -58, 6.6, 10, -30.8); L.b(-20.5, DEEP, -43, -20, 1, -30.8);
     const H = [[[0, 3.6], [1.6, 0.3], [3, 3.2], [4.4, 0.4], [6, 1.1], [6.45, 1.1], [7.2, 4.4], [8, 3.6]], [[0, 0.4], [1.2, 4.2], [2.6, 0.6], [4, 4.6], [6, 2.2], [6.45, 2.2], [7.3, 0.2], [8, 0.4]], [[0, 4.6], [1.4, 1], [2.8, 4.4], [4.6, 0.5], [6, 3.3], [6.45, 3.3], [7.1, 0.8], [8, 4.6]], [[0, 0.8], [1.8, 3.4], [3.3, 0.2], [4.7, 2.2], [6, 4.4], [6.45, 4.4], [7.2, 1.6], [8, 0.8]]];
     H.forEach((k, i) => { const z = -48 - i * 1.3, c = i % 2 ? '#e24a8a' : M; L.move([C.box(-15.2, -7, z - 1.3, -12.8, 0, z, { mat: 1, col: rgb(c), env: 0 }), C.box(-15.24, -0.12, z - 1.29, -12.76, -0.02, z - 0.01, { mat: 2, col: rgb(W), env: 0 })], k.map(([t, y]) => [t, 0, y, 0]), 8, { sound: i ? null : 'piston' }); });
     L.light(-14, 6.4, -46.4, '#ff9ac4', 12); tube(L, -20, -0.12, -43.02, -8, -0.04, -42.98, M); tube(L, -8, 4.3, -42.99, 6, 4.38, -42.94, Y);
@@ -137,7 +137,7 @@
     const L = level(); L.look = { top: '#6a2f52', hor: '#ff7a5a', glow: '#ff3a4c', key: '#ffb08a', keyPower: 1.7, dir: [0.35, 0.6, 0.55], rain: 0.7, fog: 0.008, amb: 1.0, exp: 1.23 };
     L.can = { enter: true }; L.start = [0, 0, 1.2, 0, 0]; const R = '#ff2a3c', W = '#ffe9e0', C1 = '#2ee6d6', O = '#ff9a3c'; L.killY = -40;
     // a floor with a cave under it
-    L.b(-7, -0.6, -10, 7, 0, 3); L.b(-7, 0, 2.6, 7, 5, 3); L.b(-8, -13, 3, 8, 0, 3.5); L.b(-8, DEEP, -19, 8, -12, 3.5); for (const x of [-8, 7]) L.b(x, -13, -19, x + 1, 1, 3);
+    L.b(-7, -0.6, -10, 7, 0, 3); L.b(-7, 0, 2.6, 7, 5, 3); L.b(-8, -13, 3, 8, 0, 3.5); L.b(-8, DEEP, -19, 8, -12, 3.5); for (const x of [-8, 7]) L.b(x, -13, -19, x + 1, 4.4, 3);
     L.pad(-7, 7, -30, -19); L.p(-1.1, -12, -9, 1.1, -11.74, 1.6, C1); L.p(-1.12, -11.95, -9.02, 1.12, -11.85, 1.62, W, 2); L.light(0, -8.6, -4, '#8ffff0', 9); L.light(0, -7, -15, R, 7);
     tube(L, -7, -0.12, -10.02, 7, -0.04, -9.98, R); tube(L, -7, -0.12, -19.02, 7, -0.04, -18.98, R);
     L.light(-3, 3.4, -5, R, 8); L.light(4, 3, -22, W, 7); L.light(4, 3.5, 0, O, 5);
@@ -163,12 +163,12 @@
     const L = level(); L.look = { top: '#1f4fb8', hor: '#7fc0ff', glow: '#5d8dff', key: '#d0e4ff', keyPower: 1.6, dir: [-0.4, 0.7, 0.45], rain: 1, fog: 0.007, amb: 0.95, exp: 1.19 };
     L.can = { enter: true, bulb: true }; L.start = [0, 0, -1.4, 0, 0]; const W = '#f2f6ff', B = '#3d6bff', O = '#ff7a1a', M = '#ff3df0';
     const runner = (z, col) => [C.box(-1.1, -0.3, -0.7, 1.1, 0, 0.7, { mat: 1, col: rgb(col), env: 0 }), C.box(-1.13, -0.2, -0.73, 1.13, -0.08, 0.73, { mat: 2, col: rgb(W), env: 0 })];
-    L.pad(-6, 18, -10, 0); L.b(-6, 0, -0.4, 18, 5, 0); L.b(-6.5, DEEP, -10, -6, 1, 0); L.pad(-6, 6, -30, -20.4);
+    L.pad(-6, 18, -10, 0); L.b(-6, 0, -0.4, 18, 5, 0); L.b(-6.5, DEEP, -10, -6, 1, 0); L.pad(-6, 6, -30, -20.4); L.b(6, DEEP, -30, 6.4, 4.4, -16);
     L.move(runner(0, O), [[0, 13.5, 0, -11], [1.1, 13.5, 0, -20.4], [1.5, 13.5, 0, -20.4], [2.6, 13.5, 0, -11], [3, 13.5, 0, -11]], 3, { sound: 'runner' }); L.light(13.5, 3.6, -14, '#ffc090', 9);
     L.b(13.35, -1.2, -22, 13.65, -0.8, -10); tube(L, -6, -0.12, -10.02, 18, -0.04, -9.98, B); tube(L, -6, -0.12, -20.42, 6, -0.04, -20.38, B);
     L.light(-2, 3.4, -7, B, 10); L.light(4, 3, -23, M, 7); L.sign('HOLD STILL', 13.5, 4, -23.9, [0, 0, 1], 0.6, W); L.b(11, 2, -24.4, 16, 6, -24);
     L.scanner(-30, 0);
-    L.pad(-18, 6, -46, -30.8); L.pad(-6, 6, -60, -46, 5); L.b(6, DEEP, -60, 6.6, 12, -30.8); L.b(-18.5, DEEP, -46, -18, 1, -30.8);
+    L.pad(-18, 6, -46, -30.8); L.pad(-6, 6, -60, -46, 5); L.b(-6.4, DEEP, -60, -6, 10, -46); L.b(6, DEEP, -60, 6.6, 12, -30.8); L.b(-18.5, DEEP, -46, -18, 1, -30.8);
     L.move(runner(0, M), [[0, -12, 0, -52], [0.7, -12, 0, -52], [2.3, -12, 5.05, -60], [2.9, -12, 5.05, -60], [3.4, -12, 7.5, -51], [3.9, -12, -2, -51], [4.4, -12, 7.5, -51], [4.9, -12, 0, -52]], 4.9, { sound: 'runner' });
     L.light(-12, 6, -50, '#ffb0fa', 11); tube(L, -18, -0.12, -46.02, -6, -0.04, -45.98, M); tube(L, -6, 4.9, -45.99, 6, 4.98, -45.94, B);
     L.light(-1, 2.6, -42, B, 9); L.light(-12, 3, -36, M, 6); L.light(0, 8, -53, W, 7);
@@ -214,7 +214,7 @@
   LEVELS.push({ frame: 35, name: 'Negative', build() {
     const L = level(); L.look = { top: '#8f979f', hor: '#f0f2f4', glow: '#ffffff', key: '#ffffff', keyPower: 1.6, dir: [0.5, 0.6, 0.55], rain: 0.6, fog: 0.007, mono: 1, amb: 0.8, exp: 1.01 };
     L.can = { enter: true, bulb: true, lens: false, negative: true }; L.start = [0, 0, -1.4, 0, 0]; const W = '#f4f4f0', R = '#e0141e';
-    L.pad(-9, 18, -10, 0); L.pad(-9, 9, -10.7, -10); L.b(-9, 0, -0.4, 18, 5, 0); L.b(-9.5, DEEP, -10, -9, 2, 0); L.pad(-9, 9, -36, -25);
+    L.pad(-9, 18, -10, 0); L.pad(-9, 9, -10.7, -10); L.b(-9, 0, -0.4, 18, 5, 0); L.b(-9.5, DEEP, -10, -9, 2, 0); L.pad(-9, 9, -36, -25); L.b(9, DEEP, -36, 9.5, 10, -24.9);
     L.p(-9, -1.2, -24.99, 9, 10, -10.7, R);
     L.p(13.62, 0.82, -27, 14.38, 1.56, -10.01, W); L.b(13.5, 0, -27, 14.5, 0.8, -10.01); L.light(14, 5, -9, '#ffffff', 12); L.light(-2, 5, -6, '#ffffff', 12); L.light(3, 3, -28, W, 8); L.pad(12.4, 15.6, -27, -10);
     L.scanner(-36, 0);
@@ -232,14 +232,17 @@
   LEVELS.push({ frame: 36, name: '', finale: true, build() {
     const L = level(); L.look = { top: '#20305e', hor: '#ff9d5c', glow: '#ffd9a0', key: '#ffcf9a', keyPower: 2.4, dir: [0.12, 0.2, -0.97], rain: 0, fog: 0.005, dawn: 1, amb: 0.8, exp: 1.14 };
     L.can = {}; L.camera = false; L.start = [0, 0, -1.4, 0, 0.02]; const G = '#ffc27a', R = '#ff5a3c';
-    L.pad(-5, 5, -12, 0); L.b(-5, 0, -0.4, 5, 3.4, 0); L.pad(-3, 4, -23, -15.2, 0.6); L.pad(1, 7, -34, -26.2, 1.4); L.pad(-6, 0, -44, -36.4, 2.2); L.pad(-8, 8, -70, -46.6, 2.2);
+    L.pad(-5, 5, -12, 0); L.b(-5, 0, -0.4, 5, 3.4, 0); L.pad(-3, 4, -23, -15.2, 0.6); L.pad(1, 7, -34, -26.2, 1.4); L.pad(-6, 0, -44, -36.4, 2.2); 
+    // the long way round: eight roofs to run and hop
+    [[-3, 2.2], [-5.4, 2.2], [-5.4, 1.8], [-2.6, 1.4], [0.8, 1.4], [3.8, 1.8], [3.8, 2.2], [1.4, 2.2]].forEach(([x, y], i) => { const z = -46.8 - 8.9 * i; L.pad(x - 2.6, x + 2.6, z - 5.5, z, y); tube(L, x - 2.6, y - 0.12, z + 0.01, x + 2.6, y - 0.04, z + 0.04, G); if (i % 2) L.light(x, y + 2.6, z - 2.7, G, 4); });
+    L.oz = -71.2; L.pad(-8, 8, -70, -46.6, 2.2);
     for (const [x, y, z] of [[-3.6, 0, -8], [2.2, 0.6, -21], [5, 1.4, -32], [-4.6, 2.2, -42]]) { L.p(x, y, z, x + 1.1, y + 0.9, z + 1.1, '#d8452e'); }
     L.b(-8, 2.2, -70.3, 8, 3, -70); L.b(-8.3, DEEP, -70, -8, 3, -46.6); L.b(8, DEEP, -70, 8.3, 3, -46.6); L.b(4.6, 2.2, -56, 7.4, 5, -52); L.b(-7.6, 2.2, -66, -5.6, 3.4, -58);
-    L.light(0, 3, -4, G, 4); L.mark = [0, 2.2, -64]; L.tripod = [0, 2.2, -56];
+    L.light(0, 3, -4, G, 4); L.mark = [0, 2.2, -135.2]; L.tripod = [0, 2.2, -127.2];
     L.say(() => true, 'Thirty-six. The last one.', 'It’s morning in there, isn’t it. I can see it coming through the back of the tank.');
-    L.say(L.from(-25), 'I’ve worked it out, I think. Nobody sent you in.', 'You’ve been on the roll the whole time.');
-    L.say(L.from(-45), 'She set the timer, and ran round, and stood there.', 'And the film kept her, and nobody ever developed it.');
-    L.say(L.from(-52), 'It’s still set up. The camera. Go on.');
+    L.oz = 0; L.say(L.from(-25), 'I’ve worked it out, I think. Nobody sent you in.', 'You’ve been on the roll the whole time.');
+    L.say(L.from(-64), 'She set the timer, and ran round, and stood there.', 'And the film kept her, and nobody ever developed it.');
+    L.say(L.from(-120), 'It’s still set up. The camera. Go on.');
     return L; } });
 
   LT.LEVELS = LEVELS;

@@ -109,7 +109,7 @@
         go('Walk up the tunnel, to the light.', [0, 5.5, -71])] }],
     /* 36 */[
       { nudge: 'Morning. The camera is on the last roof.', steps: [
-        go('Jump from roof to roof.', [0, 2.2, -55], { via: 'roofs' }),
-        go('Press [F|Timer] at the camera, then go and stand on the mark in front of it.', [0, 2.2, -64])] }]
+        go('Jump from roof to roof. Hold [Space|Jump] to keep jumping. In the air, press A or D and turn the view the same way to go faster.', [0, 2.2, -126.2], { via: 'roofs' }),
+        go('Press [F|Timer] at the camera, then go and stand on the mark in front of it.', [0, 2.2, -135.2])] }]
   ];
 })();

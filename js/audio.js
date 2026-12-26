@@ -66,6 +66,8 @@
     }
     /* With the camera at your eye the world sounds further off. */
     focus(on) { if (this.ok) this.tape.frequency.setTargetAtTime(on ? 2400 : 15000, this.c.currentTime, on ? 0.09 : 0.14); }
+    /* Air in your ears, 0 to 1. */
+    wind(k) { if (!this.ok || Math.abs(k - (this.windK || 0)) < 0.03) return; this.windK = k; const t = this.c.currentTime; this.airF.g.gain.setTargetAtTime(0.05 + k * k * 0.34, t, 0.12); this.airF.b.frequency.setTargetAtTime(240 + k * 900, t, 0.12); }
     slow(k) { if (!this.ok) return; const t = this.c.currentTime, b = this.bend.offset; b.cancelScheduledValues(t); b.setTargetAtTime(k ? -500 : 0, t, k ? 0.25 : 0.12); this.tape.frequency.setTargetAtTime(k ? 900 : 15000, t, k ? 0.2 : 0.15); }
 
     update() { // called every frame: books the next few steps
@@ -141,7 +143,7 @@
         case 'undo': N(t, 0.3, 900, 4200, 0.14, 'bandpass', 2); break;
         case 'no': tone(150, 140, t, 0.09, 0.2, 'square'); tone(150, 130, t + 0.12, 0.14, 0.2, 'square'); break;
         case 'step': N(t, 0.055, 700 + Math.random() * 400, 260, 0.13, 'bandpass', 0.7); if (this.rainOn) N(t + 0.01, 0.09, 4200, 2200, 0.05, 'bandpass', 0.8); break;
-        case 'jump': N(t, 0.12, 500, 1400, 0.10, 'bandpass', 0.8); break;
+        case 'jump': if (x) tone(170 + x * 190, 300 + x * 260, t, 0.09, 0.05 + x * 0.05, 'triangle'); N(t, 0.12, 500, 1400, 0.10, 'bandpass', 0.8); break;
         case 'land': tone(95, 45, t, 0.13, Math.min(0.5, 0.1 + Math.abs(x || 0) * 0.03)); N(t, 0.1, 1800, 400, 0.14, 'lowpass', 0.8); break;
         case 'fell': N(t, 0.6, 1800, 120, 0.25, 'lowpass', 0.8); break;
         case 'scan': tone(1250, 1250, t, 0.12, 0.08, 'square'); tone(1670, 1670, t + 0.14, 0.3, 0.08, 'square'); N(t, 0.8, 7000, 300, 0.2, 'bandpass', 1.2); break;

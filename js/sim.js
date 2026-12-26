@@ -13,7 +13,7 @@
   const LT = (globalThis.LT = globalThis.LT || {}), C = LT.CSG, { dot } = C;
   const T = 0.62;                       // half width of the picture at distance 1
   const NEAR = 0.15, FAR = 70, POCKET = 5;
-  const HX = 0.3, HY = 0.875, EYE = 1.6, LOW_HY = 0.55, LOW_EYE = 0.95, ZOOM = 4, STEP = 0.45, SPEED = 5.5, JUMP = 7.4, G = 20, WALKABLE = 0.62;
+  const HX = 0.3, HY = 0.875, EYE = 1.6, LOW_HY = 0.55, LOW_EYE = 0.95, ZOOM = 4, STEP = 0.45, SPEED = 5.5, FAST = 9.5, AIR = 20, AIRCAP = 1, JUMP = 7.4, G = 20, WALKABLE = 0.62;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function basis(yaw, pitch, roll) {
@@ -129,15 +129,28 @@
       return { p, v, hit };
     }
 
+    /* On the ground: quick to start, quick to stop. In the air: the rule from
+       Quake and Counter-Strike. A push counts only along its own direction, so
+       a sideways key and a turn of the view the same way bend the jump and add
+       speed. Jump again as you land and the ground never gets to slow you. */
+    drive(dt, wx, wz, ahead, leap) {
+      const v = this.vel, was = Math.hypot(v[0], v[2]), w = Math.hypot(wx, wz), lean = k => { v[0] += (wx - v[0]) * k; v[2] += (wz - v[2]) * k; };
+      if (this.grounded && !leap) { lean(1 - Math.exp(-dt * (was > SPEED * 1.05 ? 7 : 14))); return; }
+      if (w < 0.01) return; // let go and you keep flying
+      if (was < SPEED * 1.02 && (ahead || was < 2.5)) { lean(1 - Math.exp(-dt * 5)); return; }
+      const x = wx / w, z = wz / w, add = Math.min(AIRCAP - (v[0] * x + v[2] * z), AIR * dt); if (add <= 0) return;
+      v[0] += x * add; v[2] += z * add; const now = Math.hypot(v[0], v[2]), top = Math.max(FAST, was); if (now > top) { v[0] *= top / now; v[2] *= top / now; }
+    }
+
     walk(dt, inp) {
       const list = this.solids(); let f = clamp(inp.f || 0, -1, 1), r = clamp(inp.r || 0, -1, 1); const l = Math.hypot(f, r); if (l > 1) { f /= l; r /= l; }
       if (inp.low && !this.low) { this.low = true; this.hy = LOW_HY; } else if (!inp.low && this.low) { this.hy = HY; if (this.blocked(this.pos, list)) this.hy = LOW_HY; else this.low = false; }
       if (this.low && this.grounded) { f *= 0.5; r *= 0.5; }
       const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), wx = (sy * f + cy * r) * SPEED, wz = (-cy * f + sy * r) * SPEED;
-      const k = 1 - Math.exp(-dt * (this.grounded ? 14 : 5)); this.vel[0] += (wx - this.vel[0]) * k; this.vel[2] += (wz - this.vel[2]) * k;
-      if (inp.jump) this.want = 0.14; this.want -= dt; this.coyote = this.grounded ? 0.1 : this.coyote - dt;
+      if (inp.jump) this.want = 0.14; else if (inp.hop && this.grounded) this.want = Math.max(this.want, dt * 2); this.want -= dt; this.coyote = this.grounded ? 0.1 : this.coyote - dt;
+      const leap = this.want > 0 && this.coyote > 0; this.drive(dt, wx, wz, Math.abs(f) > 0.3, leap);
       let jumped = false;
-      if (this.want > 0 && this.coyote > 0) { this.vel[1] = JUMP; this.want = 0; this.coyote = 0; this.grounded = false; jumped = true; this.emit('jump'); }
+      if (leap) { this.vel[1] = JUMP; this.want = 0; this.coyote = 0; this.grounded = false; jumped = true; this.emit('jump'); }
       // carried by whatever we stand on
       if (this.grounded && this.ride) { const a = where(this.ride, this.st.t - dt), b = where(this.ride, this.st.t), q = [0, 1, 2].map(i => this.pos[i] + b[i] - a[i]); if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 1 && !this.st.dead.has(this.ride)) { const tr = this.trace(this.pos, q, list.filter(s => s.m !== this.ride)); this.pos = this.pos.map((v, i) => v + (q[i] - v) * tr.f); } }
       const was = this.grounded, start = this.pos.slice();
@@ -253,5 +266,5 @@
     }
   }
 
-  LT.Sim = Sim; Object.assign(LT, { basis, where, clamp, K: { T, NEAR, FAR, POCKET, EYE, HX, HY, SPEED, ZOOM } });
+  LT.Sim = Sim; Object.assign(LT, { basis, where, clamp, K: { T, NEAR, FAR, POCKET, EYE, HX, HY, SPEED, FAST, ZOOM } });
 })();
