@@ -1,52 +1,66 @@
-# Object Permanence
+# LATENT
 
-A first-person puzzle story about the things that stop existing when you don't look.
+A first-person puzzle game about photographs, for the browser.
 
-**One rule:** when you close your eyes, only what you saw is still there.
+A photograph is a place and a moment, and in here you can use it as either one.
 
-| Eyes open | Eyes closed |
-| --- | --- |
-| ![A pink room with no door](docs/open.jpg) | ![The same room as an afterimage](docs/closed.jpg) |
+- **Put it down**, and the place in the picture appears in front of you, as solid as it was.
+- **Step into it**, and you go back to when it was taken. Whatever is in your pocket comes with you, including pictures you haven't taken yet.
 
-The wall behind you was out of view, so you can back out through it. Whatever stood behind a pillar was never seen, so there is a hole there. Nobody remembers glass. And a mirror is only glass.
+You are inside the last roll of a missing photographer, Ines Vale. Eight frames are left, 29 to 36. Someone in the darkroom is talking to you over the radio.
 
-Ten short chapters, about half an hour. Somebody talks to you all the way through. It takes a while to work out who.
+![Holding a photograph of a bridge up to a gap](docs/held.jpg)
 
-![The birthday room, seen in the mirror](docs/mirror.jpg)
-![A bridge that only holds together from one spot](docs/photograph.jpg)
+| | |
+|---|---|
+| ![A passing tram in the viewfinder](docs/moment.jpg) | ![The old lens sees the same gap in 1989](docs/then.jpg) |
+
+![A long exposure turns a climbing platform into a ramp](docs/exposure.jpg)
 
 ## Play
 
-Open `index.html` in a current desktop or mobile browser. No server, build step or network connection is needed. `node build.js` packs the whole game into one file, `object-permanence.html`.
+Open `index.html` in a browser with WebGL 2. There is nothing to install. `node build.js` packs the whole game into a single `latent.html`.
 
-| | Keyboard and mouse | Touch | Gamepad |
-| --- | --- | --- | --- |
-| Walk | W A S D or arrows | left half of the screen | left stick |
-| Look | mouse | right half | right stick |
-| Close your eyes | hold Space or a mouse button | hold the eye (drag it to look) | A or a shoulder button |
-| Hint | H | Hint | |
-| Start the chapter again | R | Menu | |
+| | Mouse and keyboard | Gamepad |
+|---|---|---|
+| Walk, jump | W A S D, Space | Left stick, A |
+| Raise the camera | Right mouse or C | Left trigger |
+| Shoot, put a print down | Click | Right trigger |
+| Hold a print up | 1 to 5, or the wheel | Bumpers |
+| Turn it | Q, E | X |
+| Step into it | F | Y |
+| Throw it away | X | B |
+| Undo, start the part again | Z, R | B, menu |
+| Old lens, negative | T, N | D-pad up, down |
+| Hint | H | View |
 
-Settings has a press-once mode instead of holding, and can turn off head movement. Progress is kept in the browser.
+On a phone or tablet the left side of the screen walks, the right side looks, and there are buttons for the rest.
+
+## What film can hold
+
+Lit, coloured things can be photographed, and putting a print down cuts them away to make room. The viewfinder shows them in colour. Black structure doesn't take light: it can't be photographed and nothing cuts it. Later frames add moving things, long exposures, a lens that only sees 1989, and negatives, which remove what a photograph would have added.
 
 ## How it works
 
-Plain JavaScript and WebGL 2. No libraries, no image, model or sound files. The only asset is the typeface.
+No libraries, models, images or sound files. The only assets are two typefaces.
 
-- `js/world.js` holds the rules. When the eyes close, the camera and every box are frozen. From then on a point on a surface is solid only if it faces the old camera, lies inside its frame, and nothing stands between them. Walking and falling test individual points, so the edge of a shadow really is an edge.
-- `js/gfx.js` and `js/shaders.js` draw the same idea with the picture and depth buffer from that instant, projected back onto the world in complementary colours, as a real afterimage would be. Seen from behind, it is a hollow shell.
-- Daylight is path traced into a light atlas while the chapter title is showing, and keeps refining as you play.
-- The pieces in *The Photograph* are parts of a real bridge, each scaled about one eye point. From that point the picture is unchanged.
-- `js/audio.js` synthesises everything. The lullaby comes from the exit, so you can find the way with your eyes closed.
+| File | |
+|---|---|
+| `js/csg.js` | Convex solids: cutting, moving, sweeping |
+| `js/sim.js` | The rules: walking, collision, photographs, time. Runs without a browser |
+| `js/levels.js` | The eight frames, their hints and the story |
+| `js/shaders.js`, `js/gfx.js` | WebGL 2 renderer: wet reflections, haze, rain, neon |
+| `js/audio.js` | The soundtrack and every sound, synthesised as you play |
+| `js/game.js` | Input, prints, menus, story |
 
-## Tests
+A photograph is the part of the world inside the camera's view, cut out with five planes and stored relative to the lens, plus the state of everything at that instant.
 
 ```
-node test/solve.js        # solves every chapter against the rules, and checks a few ways that must not work
-node test/play.js         # plays the game through in a browser (needs Playwright)
-node test/shots.js out    # renders screenshots (needs Playwright)
+node test/solve.js     # solves every frame against the real rules
+node test/play.js      # plays the page in a browser (needs Playwright)
+node test/shots.js     # retakes the pictures above
 ```
 
-## Credits
+Typefaces: [Michroma](https://github.com/googlefonts/Michroma-font) and [Barlow](https://github.com/jpt/barlow), SIL Open Font License (`assets/`).
 
-Typeface: [Averia Serif Libre](http://iotic.com/averia/) by Dan Sayers, an average of every font on one computer. SIL Open Font License, see `assets/averia-LICENSE.txt`.
+The first version of this repository was a different game, Object Permanence. It is still in the commit history.

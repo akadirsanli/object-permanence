@@ -2,82 +2,63 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Object Permanence</title>
-<meta name="claude:search" content="Object Permanence is a first-person puzzle game and short story in the browser. When you close your eyes, only the surfaces you saw still exist: walls behind you vanish, hidden places become holes, glass is forgotten. Ten small chapters of colourful towers in haze that turn into glowing afterimages. Plays with mouse and keyboard, touch or gamepad.">
-<meta name="description" content="A first-person puzzle story. Close your eyes, and only what you saw is still there.">
+<title>LATENT</title>
+<meta name="claude:search" content="LATENT is a first-person puzzle game in the browser about taking photographs. A picture holds a place and a moment: put it down and the place appears in front of you, or step inside and go back to when it was taken. Eight frames of film in a rainy neon city, with walking, jumping, long exposures, a lens that sees 1989, negatives that cut tunnels, and a story told over the radio. Plays with mouse and keyboard, touch or gamepad.">
+<meta name="description" content="A first-person puzzle game about photographs. Put a picture down and the place comes to you. Step into it and you go to its moment.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#07050c">
+<meta name="theme-color" content="#050507">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="view" aria-label="Game view"></canvas>
 <div id="dot" hidden></div>
 
-<div id="captions" aria-live="polite"><p id="caption"></p></div>
-<p id="prompt" hidden></p>
+<div id="frame" hidden>
+  <i></i><i></i><i></i><i></i>
+  <span id="vfTop"></span><span id="vfLens"></span><span id="vfBulb"></span>
+</div>
+<div id="held" hidden><canvas id="heldC" width="512" height="512"></canvas><span id="heldT"></span></div>
+<div id="ghost" hidden><canvas id="ghostC" width="512" height="512"></canvas></div>
+<div id="blink"></div>
+
+<div id="hud" hidden>
+  <p id="caption" aria-live="polite"></p>
+  <p id="note" role="status"></p>
+  <div id="tray" aria-label="Your prints"></div>
+  <p id="keys"></p>
+  <div id="corner"><button id="bHint" type="button">Hint<kbd>H</kbd></button><button id="bMenu" type="button">Menu<kbd>Esc</kbd></button></div>
+</div>
 
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
-  <button id="eye" type="button" aria-label="Hold to close your eyes"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="lid" d="M6 32Q32 6 58 32Q32 58 6 32Z"/><circle cx="32" cy="32" r="9"/><path class="shut" d="M6 32Q32 54 58 32M14 41l-5 7M26 46l-2 9M38 46l2 9M50 41l5 7"/></svg></button>
-</div>
-<div id="corner" hidden>
-  <button id="hint" type="button" hidden>Hint <kbd>H</kbd></button>
-  <button id="menuBtn" type="button">Menu <kbd>Esc</kbd></button>
+  <button type="button" id="tJump">Jump</button><button type="button" id="tCam">Camera</button><button type="button" id="tFire" class="big">Shoot</button>
+  <button type="button" id="tTurn">Turn</button><button type="button" id="tStep">Step in</button><button type="button" id="tDrop">Discard</button><button type="button" id="tLens">1989</button><button type="button" id="tNeg">Negative</button><button type="button" id="tUndo">Undo</button>
 </div>
 
-<section id="card" hidden><p id="cardNum"></p><h2 id="cardName"></h2><p id="cardLine"></p></section>
+<section id="card" hidden><b id="cardN"></b><h2 id="cardT"></h2></section>
 
 <main id="title">
-  <div class="head">
-    <h1>Object Permanence</h1>
-    <p>Knowing that a thing is still there when you can’t see it. Most people learn it at about nine months old.</p>
+  <p class="edge"><span>SAFETY FILM</span><span>&#9654; 29</span><span>&#9654; 29A</span><span>&#9654; 30</span><span>&#9654; 30A</span><span>&#9654; 31</span></p>
+  <div class="mid">
+    <h1>LATENT</h1>
+    <p>A photograph is a place and a moment.<br>Put it down, and the place comes to you. Step in, and you go to the moment.</p>
+    <nav><button id="mGo" type="button" class="big">Go in</button><button id="mFrames" type="button">Frames</button><button id="mSet" type="button">Settings</button></nav>
   </div>
-  <nav>
-    <button id="begin" type="button" class="big">Open your eyes</button>
-    <button id="toChapters" type="button" hidden>Chapters</button>
-    <button id="toSettings" type="button">Settings</button>
-  </nav>
-  <p class="foot">Best with headphones. The music always comes from the way out. <span class="turn">Turn your phone sideways to see more, and so remember more.</span></p>
+  <p class="edge"><span>Headphones help</span><span>&#9654; 34</span><span>&#9654; 34A</span><span>&#9654; 35</span><span>&#9654; 35A</span><span>&#9654; 36</span></p>
 </main>
 
-<section id="panel" class="sheet" hidden>
-  <div class="inner">
-    <div id="pPause"><h2>Resting</h2>
-      <button id="resume" type="button" class="big">Go on</button>
-      <button id="restart" type="button">Start this chapter again</button>
-      <button id="pChapters" type="button">Chapters</button>
-      <button id="pSettings" type="button">Settings</button>
-      <button id="toTitle" type="button">Leave</button>
-    </div>
-    <div id="pList"><h2>Chapters</h2><ol id="chapters"></ol></div>
-    <div id="pSet"><h2>Settings</h2>
-      <label for="vol">Volume<input id="vol" type="range" min="0" max="1" step="0.01"></label>
-      <label for="sens">Look speed<input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
-      <label class="check" for="toggle"><input id="toggle" type="checkbox">Press once to close, once to open, instead of holding</label>
-      <label class="check" for="bob"><input id="bob" type="checkbox">Head movement while walking</label>
-      <table><tbody id="keys">
-        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Walk</td></tr>
-        <tr><td>Mouse</td><td>Look around</td></tr>
-        <tr><td><kbd>Space</kbd> or mouse button</td><td>Close your eyes</td></tr>
-        <tr><td><kbd>H</kbd></td><td>Hint</td></tr>
-        <tr><td><kbd>R</kbd></td><td>Start the chapter again</td></tr>
-      </tbody></table>
-    </div>
-    <button id="back" type="button">Back</button>
-  </div>
-</section>
+<section id="pause" class="sheet" hidden><h2>Paused</h2><nav><button id="pGo" type="button" class="big">Carry on</button><button id="pRe" type="button">Start this part again</button><button id="pFrames" type="button">Frames</button><button id="pSet" type="button">Settings</button><button id="pQuit" type="button">Title screen</button></nav>
+  <table><tbody><tr><td>W A S D</td><td>walk</td><td>Right mouse, C</td><td>raise the camera</td></tr><tr><td>Space</td><td>jump</td><td>Click</td><td>shoot, put a print down</td></tr><tr><td>1 to 5, wheel</td><td>hold a print up</td><td>Q E</td><td>turn it</td></tr><tr><td>Z</td><td>undo</td><td>F</td><td>step into it</td></tr><tr><td>R</td><td>start this part again</td><td>X</td><td>throw it away</td></tr></tbody></table></section>
+<section id="frames" class="sheet" hidden><h2>The roll</h2><div id="strip"></div><nav><button id="fBack" type="button">Back</button></nav></section>
+<section id="settings" class="sheet" hidden><h2>Settings</h2>
+  <label>Sound<input id="sVol" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="sSens" type="range" min="0.3" max="2.5" step="0.1"></label><label>Picture quality<input id="sQual" type="range" min="0.4" max="1.2" step="0.1"></label><label>Invert up and down<input id="sInv" type="checkbox"></label><label>Head movement<input id="sBob" type="checkbox"></label>
+  <nav><button id="sBack" type="button">Back</button></nav></section>
 
-<section id="end" hidden>
-  <h2>Everything was still there.</h2>
-  <p id="stats"></p>
-  <button id="again" type="button" class="big">Close your eyes and count to ten</button>
-</section>
-
-<p id="fail" hidden>This game needs WebGL 2, and this browser or device doesn’t offer it. A recent version of Chrome, Edge, Firefox or Safari will work.</p>
-
-<script src="js/world.js"></script>
+<section id="end" hidden><div id="paper"><canvas id="endC" width="1024" height="1024"></canvas></div><p id="endCap" aria-live="polite"></p><div id="endCard" hidden><h1>LATENT</h1><p><b>latent image</b>, <i>n.</i> The picture that is already on the film, before anyone has developed it.</p><p id="endStat"></p><button id="eGo" type="button" class="big">Back to the title</button></div></section>
+<section id="fail" class="sheet" hidden><h2>This can’t run here</h2><p id="failT"></p></section>
+<script src="js/csg.js"></script>
+<script src="js/sim.js"></script>
 <script src="js/levels.js"></script>
-<script src="js/mesh.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/gfx.js"></script>
 <script src="js/audio.js"></script>
