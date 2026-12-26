@@ -19,7 +19,7 @@
     s.min = mn; s.max = mx;
     return s;
   }
-  const like = (s, faces) => finish({ faces, col: s.col, mat: s.mat, env: s.env, id: s.id });
+  const like = (s, faces) => finish({ faces, col: s.col, mat: s.mat, env: s.env, id: s.id, sec: s.sec });
   const planeUV = (n, p) => { const a = Math.abs(n[0]), b = Math.abs(n[1]), c = Math.abs(n[2]); return a > b && a > c ? [p[2], p[1]] : b > c ? [p[0], p[2]] : [p[0], p[1]]; };
 
   function box(x0, y0, z0, x1, y1, z1, o) {
@@ -84,6 +84,8 @@
     const dir = v => [x[0] * v[0] + y[0] * v[1] + z[0] * v[2], x[1] * v[0] + y[1] * v[1] + z[1] * v[2], x[2] * v[0] + y[2] * v[1] + z[2] * v[2]];
     return like(s, s.faces.map(f => { const n = dir(f.n); return { n, d: f.d + dot(n, o), cut: f.cut, pts: f.pts.map(p => { const q = dir(p); return [q[0] + o[0], q[1] + o[1], q[2] + o[2], p[3], p[4]]; }) }; }));
   }
+  /* Stretch along the axes. Planes stay planes, so a solid stays a solid. */
+  function scale(s, k) { return like(s, s.faces.map(f => { const n = norm([f.n[0] / k[0], f.n[1] / k[1], f.n[2] / k[2]]), pts = f.pts.map(p => [p[0] * k[0], p[1] * k[1], p[2] * k[2], p[3], p[4]]); return { n, d: dot(n, pts[0]), cut: f.cut, pts }; })); }
   const shift = (s, o) => (o[0] || o[1] || o[2] ? transform(s, o, [1, 0, 0], [0, 1, 0], [0, 0, 1]) : s);
 
   function fromPlanes(planes, o) {
@@ -104,5 +106,5 @@
     return fromPlanes(planes, { col: s.col, mat: s.mat, env: s.env, id: s.id });
   }
 
-  LT.CSG = { box, clip, split, transform, shift, sweep, fromPlanes, dot, cross, norm };
+  LT.CSG = { box, clip, split, transform, scale, shift, sweep, fromPlanes, dot, cross, norm };
 })();

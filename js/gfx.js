@@ -132,7 +132,8 @@
     lists(sim, o) {
       const L = sim.level, st = sim.st, era = o.era, bk = 'b' + era + st.section;
       if (!this.meshes[bk]) { const b = new Buf(); for (const s of L.black) if (sim.blackHere(s, era)) b.solid(era === 'then' ? Object.assign({}, s, { env: 1 }) : s); this.meshes[bk] = this.mesh(b); }
-      const out = [{ m: this.meshes[bk] }, { m: this.meshes['sign' + era] }], Z = [0, 0, 0];
+      const out = [{ m: this.meshes[bk] }, { m: this.meshes['sign' + era] }], Z = [0, 0, 0], hard = sim.hard(era);
+      if (hard.length) { const cur = this.meshes.hard; if (!cur || cur.of !== hard) { const b = new Buf(); hard.forEach(s => b.solid(s)); this.meshes.hard = this.mesh(b, cur); this.meshes.hard.of = hard; } out.push({ m: this.meshes.hard }); }
       if (o.lit) { const b = new Buf(); o.lit.forEach(s => b.solid(s, true)); this.meshes.tmp = this.mesh(b, this.meshes.tmp); out.push({ m: this.meshes.tmp, lit: 1 }); }
       else {
         const k = 'l' + era, cur = this.meshes[k]; if (!cur || cur.of !== st.lit[era]) { const b = new Buf(); st.lit[era].forEach(s => b.solid(s, true)); this.meshes[k] = this.mesh(b, cur); this.meshes[k].of = st.lit[era]; }
@@ -169,18 +170,19 @@
       let src = q.air, sw = q.w, sh = q.h; q.bl.forEach((e, i) => { this.use(this.p.down, { uTex: src, uPx: [1 / sw, 1 / sh], uFirst: i ? 0 : 1 }); quad(e.fb, e.w, e.h); src = e.t; sw = e.w; sh = e.h; });
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = q.bl.length - 1; i > 0; i--) { const e = q.bl[i], d = q.bl[i - 1]; this.use(this.p.up, { uTex: e.t, uPx: [1 / e.w, 1 / e.h], uK: 0.85 }); quad(d.fb, d.w, d.h); } gl.disable(gl.BLEND);
       if (sc) { gl.enable(gl.SCISSOR_TEST); gl.scissor(...sc); }
-      this.use(this.p.post, { uCol: q.air, uBloom: q.bl[0].t, uNor: q.nor, uFrame: [LT.K.T / o.tan[0], LT.K.T / o.tan[1]], uPx: [1 / q.w, 1 / q.h], uTime: this.time, uMode: o.mode || 0, uK: o.k === undefined ? 1 : o.k, uNeg: o.neg ? 1 : 0, uExp: look_.exp || 1.25, uMono: look_.mono || 0, uBulb: o.bulb || 0, uFade: o.fade || 0, uWarm: day }); quad(o.fb === undefined ? null : o.fb === 'ldr' ? q.lfb : o.fb, q.w, q.h); gl.disable(gl.SCISSOR_TEST);
+      this.use(this.p.post, { uCol: q.air, uBloom: q.bl[0].t, uNor: q.nor, uFrame: o.frame || [1, 1], uRoll: o.frameRoll || 0, uPx: [1 / q.w, 1 / q.h], uTime: this.time, uMode: o.mode || 0, uK: o.k === undefined ? 1 : o.k, uNeg: o.neg ? 1 : 0, uExp: (look_.exp || 1.25) * (this.bright || 1), uMono: look_.mono || 0, uBulb: o.bulb || 0, uFade: o.fade || 0, uWarm: day }); quad(o.fb === undefined ? null : o.fb === 'ldr' ? q.lfb : o.fb, q.w, q.h); gl.disable(gl.SCISSOR_TEST);
       return q;
     }
-    /* The picture itself, as a canvas. */
+    /* The picture itself, as a canvas. What isn't lit is thin, so the world
+       shows through when you hold it up. */
     print(sim, ph, opt) {
-      const n = 512, gl = this.gl, b = LT.basis(ph.pose.yaw, ph.pose.pitch), lit = ph.solids.map(s => C.transform(s, ph.pose.e, b.r, b.u, b.f)), st = sim.st, keep = st.t, w = opt && opt.w || n; st.t = ph.t;
-      const q = this.render(sim, Object.assign({ eye: ph.pose.e, yaw: ph.pose.yaw, pitch: ph.pose.pitch, tan: [LT.K.T, LT.K.T], w, h: w, fb: 'ldr', pool: 'print', era: ph.era, lit, mode: 2, neg: ph.negative }, opt)); st.t = keep;
+      const n = 512, gl = this.gl, zm = ph.pose.zoom || 1, roll = ph.pose.roll || 0, b = LT.basis(ph.pose.yaw, ph.pose.pitch, roll), lit = ph.solids.map(s => C.transform(C.scale(s, [1 / zm, 1 / zm, 1]), ph.pose.e, b.r, b.u, b.f)), st = sim.st, keep = st.t, w = opt && opt.w || n; st.t = ph.t;
+      const q = this.render(sim, Object.assign({ eye: ph.pose.e, yaw: ph.pose.yaw, pitch: ph.pose.pitch, roll, tan: [LT.K.T / zm, LT.K.T / zm], w, h: w, fb: 'ldr', pool: 'print', era: ph.era, lit, mode: 2, neg: ph.negative }, opt)); st.t = keep;
       const px = new Uint8Array(w * w * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, q.lfb); gl.readPixels(0, 0, w, w, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const cv = document.createElement('canvas'); cv.width = cv.height = w; const c = cv.getContext('2d'), im = c.createImageData(w, w); for (let y = 0; y < w; y++) im.data.set(px.subarray((w - 1 - y) * w * 4, (w - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; c.putImageData(im, 0, 0);
+      const cv = document.createElement('canvas'); cv.width = cv.height = w; const c = cv.getContext('2d'), im = c.createImageData(w, w); for (let y = 0; y < w; y++) im.data.set(px.subarray((w - 1 - y) * w * 4, (w - y) * w * 4), y * w * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = opt ? 255 : 150 + im.data[i] * 0.41; c.putImageData(im, 0, 0);
       return cv;
     }
   }
-  LT.THEN = { top: '#4f86b8', hor: '#ffd9a6', glow: '#ffcf90', key: '#ffd49a', keyPower: 1.5, dir: [0.6, 0.55, 0.5], rain: 0, fog: 0.007, amb: 0.5, exp: 0.95, dust: 1 };
+  LT.THEN = { top: '#4f86b8', hor: '#ffd9a6', glow: '#ffcf90', key: '#ffd49a', keyPower: 2.1, dir: [0.6, 0.55, 0.5], rain: 0, fog: 0.007, amb: 0.95, exp: 1.25, dust: 1 };
   LT.Gfx = Gfx;
 })();

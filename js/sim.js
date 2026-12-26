@@ -1,8 +1,8 @@
 /*
  * sim.js - the rules. No rendering, no DOM.
  *
- * The world has two kinds of matter. BLACK structure does not take light: film
- * cannot hold it and nothing cuts it. LIT things can be photographed.
+ * The world has two kinds of matter. Stone does not take light: film cannot
+ * hold it and nothing cuts it. LIT things can be photographed.
  *
  * A photograph is a piece of the lit world, kept relative to the camera, plus
  * the whole state of things at that instant. Put it down, and the place comes
@@ -13,7 +13,7 @@
   const LT = (globalThis.LT = globalThis.LT || {}), C = LT.CSG, { dot } = C;
   const T = 0.62;                       // half width of the picture at distance 1
   const NEAR = 0.15, FAR = 70, POCKET = 5;
-  const HX = 0.3, HY = 0.875, EYE = 1.6, STEP = 0.45, SPEED = 5.5, JUMP = 7.4, G = 20, WALKABLE = 0.62;
+  const HX = 0.3, HY = 0.875, EYE = 1.6, LOW_HY = 0.55, LOW_EYE = 0.95, ZOOM = 4, STEP = 0.45, SPEED = 5.5, JUMP = 7.4, G = 20, WALKABLE = 0.62;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function basis(yaw, pitch, roll) {
@@ -23,9 +23,10 @@
     const c = Math.cos(roll), s = Math.sin(roll);
     return { f, r: r.map((v, i) => v * c + u[i] * s), u: u.map((v, i) => v * c - r[i] * s) };
   }
-  /* The picture's view as five planes (and a far one). */
-  function viewPlanes(e, b) {
-    const mk = n => { n = C.norm(n); return [n, dot(n, e)]; }, mix = (a, k) => a.map((v, i) => v * k - b.f[i] * T);
+  /* The picture's view: four sides, a near and a far plane. */
+  function viewPlanes(e, b, zoom) {
+    const W = T / (zoom || 1);
+    const mk = n => { n = C.norm(n); return [n, dot(n, e)]; }, mix = (a, k) => a.map((v, i) => v * k - b.f[i] * W);
     const back = b.f.map(v => -v);
     return [mk(mix(b.r, 1)), mk(mix(b.r, -1)), mk(mix(b.u, 1)), mk(mix(b.u, -1)), [back, dot(back, e) - NEAR], [b.f.slice(), dot(b.f, e) + FAR]];
   }
@@ -55,26 +56,33 @@
   class Sim {
     constructor(level) {
       this.level = level;
-      this.can = Object.assign({ enter: false, bulb: false, lens: false, negative: false, turn: false }, level.can);
+      this.can = Object.assign({ enter: false, bulb: false, lens: false, negative: false }, level.can);
       this.events = []; this.photos = []; this.stack = []; this.serial = 0;
       const s = level.start;
-      this.pos = [s[0], s[1], s[2]]; this.yaw = s[3] || 0; this.pitch = s[4] || 0; this.vel = [0, 0, 0];
+      this.pos = [s[0], s[1], s[2]]; this.yaw = s[3] || 0; this.pitch = s[4] || 0; this.vel = [0, 0, 0]; this.low = false; this.hy = HY; this.roll = 0; this.zoom = 1;
       this.st = { lit: { now: level.lit.now.slice(), then: level.lit.then.slice() }, lights: { now: level.lights.now.slice(), then: level.lights.then.slice() }, dead: new Set(), era: 'now', t: 0, section: 0 };
       this.grounded = false; this.coyote = 0; this.want = 0; this.time = 0; this.exposing = null; this.done = false; this.shots = 0;
       this.safe = this.pos.slice(); this.version = 1; this.check = this.mark();
     }
     emit(name, data) { this.events.push({ name, data }); }
-    eye() { return [this.pos[0], this.pos[1] + EYE, this.pos[2]]; }
+    eye() { return [this.pos[0], this.pos[1] + (this.low ? LOW_EYE : EYE), this.pos[2]]; }
+    setZoom(z) { this.zoom = clamp(z, 1, ZOOM); }
     other() { return this.st.era === 'now' ? 'then' : 'now'; }
     copy(st) { return { lit: { now: st.lit.now, then: st.lit.then }, lights: { now: st.lights.now, then: st.lights.then }, dead: new Set(st.dead), era: st.era, t: st.t, section: st.section }; }
-    mark() { return { st: this.copy(this.st), pos: this.pos.slice(), yaw: this.yaw, pitch: this.pitch }; }
-    recall(m, keep) { const sec = this.st.section; this.st = this.copy(m.st); if (keep) this.st.section = sec; this.pos = m.pos.slice(); this.yaw = m.yaw; this.pitch = m.pitch; this.vel = [0, 0, 0]; this.safe = m.pos.slice(); this.grounded = true; this.version++; }
+    mark() { return { st: this.copy(this.st), pos: this.pos.slice(), yaw: this.yaw, pitch: this.pitch, low: this.low }; }
+    recall(m, keep) { const sec = this.st.section; this.st = this.copy(m.st); if (keep) this.st.section = sec; this.pos = m.pos.slice(); this.yaw = m.yaw; this.pitch = m.pitch; this.low = m.low; this.hy = m.low ? LOW_HY : HY; this.vel = [0, 0, 0]; this.safe = m.pos.slice(); this.grounded = true; this.version++; }
 
     /* ---------- what is solid right now ---------- */
     blackHere(b, era) { return (!b.era || b.era === (era || this.st.era)) && (b.seal === undefined || this.st.section > b.seal) && (b.until === undefined || this.st.section <= b.until); }
+    /* What was put down in 1989 is still here. It has only gone hard. */
+    hard(era) {
+      if (era !== 'now') return []; const then = this.st.lit.then; if (this.hardOf === then) return this.hardL;
+      this.hardOf = then; return (this.hardL = then.filter(s => s.id === 'old').map(s => Object.assign({}, s, { mat: 0, col: LT.STONE || [0.02, 0.02, 0.03], env: 0 })));
+    }
     solids() {
       const out = [], L = this.level, st = this.st;
       for (const b of L.black) if (this.blackHere(b)) out.push({ b, o: null });
+      for (const b of this.hard(st.era)) out.push({ b, o: null });
       for (const b of st.lit[st.era]) out.push({ b, o: null });
       for (const m of L.movers) if (!st.dead.has(m) && (!m.era || m.era === st.era)) { const o = where(m, st.t); for (const b of m.solids) out.push({ b, o, m }); }
       return out;
@@ -84,7 +92,7 @@
        the box, then trace a point). */
     trace(a, b, list) {
       const res = { f: 1, n: null, m: null, stuck: false };
-      const c0 = [a[0], a[1] + HY, a[2]], c1 = [b[0], b[1] + HY, b[2]], h = [HX, HY, HX];
+      const hy = this.hy, c0 = [a[0], a[1] + hy, a[2]], c1 = [b[0], b[1] + hy, b[2]], h = [HX, hy, HX];
       const lo = [0, 1, 2].map(k => Math.min(c0[k], c1[k]) - h[k] - 0.05), hi = [0, 1, 2].map(k => Math.max(c0[k], c1[k]) + h[k] + 0.05);
       for (const s of list) {
         const br = s.b, o = s.o;
@@ -123,6 +131,8 @@
 
     walk(dt, inp) {
       const list = this.solids(); let f = clamp(inp.f || 0, -1, 1), r = clamp(inp.r || 0, -1, 1); const l = Math.hypot(f, r); if (l > 1) { f /= l; r /= l; }
+      if (inp.low && !this.low) { this.low = true; this.hy = LOW_HY; } else if (!inp.low && this.low) { this.hy = HY; if (this.blocked(this.pos, list)) this.hy = LOW_HY; else this.low = false; }
+      if (this.low && this.grounded) { f *= 0.5; r *= 0.5; }
       const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), wx = (sy * f + cy * r) * SPEED, wz = (-cy * f + sy * r) * SPEED;
       const k = 1 - Math.exp(-dt * (this.grounded ? 14 : 5)); this.vel[0] += (wx - this.vel[0]) * k; this.vel[2] += (wz - this.vel[2]) * k;
       if (inp.jump) this.want = 0.14; this.want -= dt; this.coyote = this.grounded ? 0.1 : this.coyote - dt;
@@ -134,10 +144,10 @@
       if (!was || jumped) this.vel[1] = Math.max(-30, this.vel[1] - G * dt);
       const flat = [this.vel[0], was && !jumped ? 0 : this.vel[1], this.vel[2]];
       let a = this.slide(this.pos, flat, dt, list);
-      if ((was || this.vel[1] <= 0.5) && !jumped && a.hit) { // try the same thing one step higher
-        const up = this.trace(this.pos, [this.pos[0], this.pos[1] + STEP, this.pos[2]], list), q = [this.pos[0], this.pos[1] + STEP * up.f, this.pos[2]];
-        const b = this.slide(q, [flat[0], 0, flat[2]], dt, list), dn = this.trace(b.p, [b.p[0], b.p[1] - STEP * up.f - 0.02, b.p[2]], list);
-        if (dn.f < 1 && dn.n[1] > WALKABLE) { const y = b.p[1] - (STEP * up.f + 0.02) * dn.f, da = Math.hypot(a.p[0] - start[0], a.p[2] - start[2]), db = Math.hypot(b.p[0] - start[0], b.p[2] - start[2]); if (db > da + 1e-4) { a = { p: [b.p[0], y, b.p[2]], v: [b.v[0], was ? 0 : this.vel[1], b.v[2]], hit: true }; } }
+      if ((was || this.vel[1] <= 0.5) && !jumped && a.hit) for (const H of [STEP, STEP * 0.5, STEP * 0.2]) { // the same thing, a little higher
+        const up = this.trace(this.pos, [this.pos[0], this.pos[1] + H, this.pos[2]], list), q = [this.pos[0], this.pos[1] + H * up.f, this.pos[2]];
+        const b = this.slide(q, [flat[0], 0, flat[2]], dt, list), dn = this.trace(b.p, [b.p[0], b.p[1] - H * up.f - 0.02, b.p[2]], list);
+        if (dn.f < 1 && dn.n[1] > WALKABLE) { const y = b.p[1] - (H * up.f + 0.02) * dn.f, da = Math.hypot(a.p[0] - start[0], a.p[2] - start[2]), db = Math.hypot(b.p[0] - start[0], b.p[2] - start[2]); if (db > da + 1e-4) { a = { p: [b.p[0], y, b.p[2]], v: [b.v[0], was ? 0 : this.vel[1], b.v[2]], hit: true }; break; } }
       }
       this.pos = a.p;
       if (was && !jumped) { this.vel[0] = a.v[0]; this.vel[2] = a.v[2]; } else this.vel = a.v;
@@ -164,7 +174,7 @@
     /* ---------- the camera ---------- */
     /* Can any part of s be seen past the black structure? */
     visible(s, e, era, planes) {
-      const walls = this.walls && this.walls.k === era + this.st.section ? this.walls.l : (this.walls = { k: era + this.st.section, l: this.level.black.filter(b => this.blackHere(b, era)) }).l;
+      const hard = this.hard(era), W = this.walls, walls = W && W.k === era + this.st.section && W.h === hard ? W.l : (this.walls = { k: era + this.st.section, h: hard, l: this.level.black.filter(b => this.blackHere(b, era)).concat(hard) }).l;
       const c = [0, 1, 2].map(k => (s.min[k] + s.max[k]) / 2), pts = [c];
       for (const f of s.faces) { const m = [0, 1, 2].map(k => f.pts.reduce((a, p) => a + p[k], 0) / f.pts.length); pts.push(m); for (const p of f.pts) pts.push([0, 1, 2].map(k => p[k] + (m[k] - p[k]) * 0.04), [0, 1, 2].map(k => (p[k] + m[k]) / 2)); }
       return pts.some(p => {
@@ -183,16 +193,16 @@
     release(negative) {
       const x = this.exposing; if (!x) return null; this.exposing = null;
       const era = x.lens ? this.other() : this.st.era, len = this.can.bulb ? x.len : 0;
-      const e = this.eye(), b = basis(this.yaw, this.pitch), planes = viewPlanes(e, b), st = this.st;
-      // world to camera space: rows of the basis
+      const e = this.eye(), zoom = this.zoom, b = basis(this.yaw, this.pitch, this.roll), planes = viewPlanes(e, b, zoom), st = this.st;
+      // A close-up makes things wider and taller, never nearer. World to camera space: rows of the basis
       const X = [b.r[0], b.u[0], b.f[0]], Y = [b.r[1], b.u[1], b.f[1]], Z = [b.r[2], b.u[2], b.f[2]], o = [-dot(b.r, e), -dot(b.u, e), -dot(b.f, e)];
-      const take = [], keep = s => { const c = C.split(s, planes).inside; if (c && this.visible(c, e, era)) take.push(C.transform(c, o, X, Y, Z)); };
+      const here = s => s.sec === undefined || s.sec === st.section, take = [], keep = s => { if (!here(s)) return; const c = C.split(s, planes).inside; if (c && this.visible(c, e, era)) take.push(C.scale(C.transform(c, o, X, Y, Z), [zoom, zoom, 1])); };
       st.lit[era].forEach(keep);
       const trails = [];
-      for (const m of this.level.movers) if (!m.black && !st.dead.has(m) && (!m.era || m.era === era)) for (const s of trail(m, len > 0.12 ? x.t : st.t, st.t)) { trails.push(s); keep(s); }
-      const lights = st.lights[era].filter(l => planes.every(([n, d]) => dot(n, l.p) <= d) && l.lit).map(l => Object.assign({}, l, { p: [dot(b.r, l.p) + o[0], dot(b.u, l.p) + o[1], dot(b.f, l.p) + o[2]] }));
+      for (const m of this.level.movers) if (!m.black && here(m) && !st.dead.has(m) && (!m.era || m.era === era)) for (const s of trail(m, len > 0.12 ? x.t : st.t, st.t)) { trails.push(s); keep(s); }
+      const lights = st.lights[era].filter(l => planes.every(([n, d]) => dot(n, l.p) <= d) && l.lit).map(l => Object.assign({}, l, { p: [(dot(b.r, l.p) + o[0]) * zoom, (dot(b.u, l.p) + o[1]) * zoom, dot(b.f, l.p) + o[2]] }));
       const m = this.mark(); m.st.era = era;
-      const ph = { id: ++this.serial, solids: take, lights, negative: !!(negative && this.can.negative), era, state: m, pose: { e, yaw: this.yaw, pitch: this.pitch }, len, trails, t: st.t };
+      const ph = { id: ++this.serial, solids: take, lights, negative: !!(negative && this.can.negative), era, state: m, pose: { e, yaw: this.yaw, pitch: this.pitch, roll: this.roll, zoom }, len, trails, t: st.t };
       this.photos.push(ph); this.shots++; this.emit('shot', ph);
       return ph;
     }
@@ -205,18 +215,19 @@
     restart() { this.recall(this.check); this.photos = []; this.stack = []; this.exposing = null; this.emit('restart'); }
     drop(i) { const p = this.photos.splice(i, 1)[0]; if (p) this.emit('drop', p); }
 
-    /* Put the picture down: this part of the world becomes that one. */
-    place(i, turns) {
+    /* Put the picture down, turned by an angle: this part of the world
+       becomes that one. */
+    place(i, roll) {
       const ph = this.photos[i]; if (!ph) return false;
-      const st = this.st, era = st.era, e = this.eye(), roll = this.can.turn ? (turns || 0) * Math.PI / 2 : 0, plain = basis(this.yaw, this.pitch), b = basis(this.yaw, this.pitch, roll), planes = viewPlanes(e, plain);
-      const add = ph.solids.map(s => C.transform(s, e, b.r, b.u, b.f)), next = [];
+      const st = this.st, era = st.era, e = this.eye(), b = basis(this.yaw, this.pitch, roll || 0), planes = viewPlanes(e, b);
+      const add = ph.solids.map(s => Object.assign(C.transform(s, e, b.r, b.u, b.f), { id: era === 'then' ? 'old' : undefined, sec: st.section })), here = s => s.sec === undefined || s.sec === st.section, next = [];
       if (ph.negative) {
         const cutters = add.map(s => s.faces.map(f => [f.n, f.d]));
         let work = st.lit[era];
-        for (const c of cutters) { const out = []; for (const s of work) { const r = C.split(s, c); if (r.inside) out.push(...r.outside); else out.push(s); } work = out; }
+        for (const c of cutters) { const out = []; for (const s of work) { if (!here(s)) { out.push(s); continue; } const r = C.split(s, c); if (r.inside) out.push(...r.outside); else out.push(s); } work = out; }
         next.push(...work);
       } else {
-        for (const s of st.lit[era]) { const r = C.split(s, planes); if (r.inside && this.visible(r.inside, e, era)) next.push(...r.outside); else next.push(s); }
+        for (const s of st.lit[era]) { if (!here(s)) { next.push(s); continue; } const r = C.split(s, planes); if (r.inside && this.visible(r.inside, e, era)) next.push(...r.outside); else next.push(s); }
         const list = add.map(s => ({ b: s, o: null })); if (this.blocked(this.pos, list)) { this.emit('crowded'); return false; }
         next.push(...add);
       }
@@ -225,7 +236,7 @@
       if (!ph.negative) {
         const inside = p => planes.every(([n, d]) => dot(n, p) <= d);
         st.dead = new Set(st.dead);
-        for (const m of this.level.movers) { if (m.black || st.dead.has(m) || (m.era && m.era !== era)) continue; const s = C.shift(m.solids[0], where(m, st.t)); if (inside([0, 1, 2].map(k => (s.min[k] + s.max[k]) / 2)) && this.visible(s, e, era)) st.dead.add(m); }
+        for (const m of this.level.movers) { if (m.black || !here(m) || st.dead.has(m) || (m.era && m.era !== era)) continue; const s = C.shift(m.solids[0], where(m, st.t)); if (inside([0, 1, 2].map(k => (s.min[k] + s.max[k]) / 2)) && this.visible(s, e, era)) st.dead.add(m); }
         const ls = st.lights[era].filter(l => !(l.lit && inside(l.p))).concat(ph.lights.map(l => Object.assign({}, l, { p: [0, 1, 2].map(k => e[k] + b.r[k] * l.p[0] + b.u[k] * l.p[1] + b.f[k] * l.p[2]) })));
         st.lights = { now: st.lights.now, then: st.lights.then }; st.lights[era] = ls;
       }
@@ -241,5 +252,5 @@
     }
   }
 
-  LT.Sim = Sim; Object.assign(LT, { basis, where, clamp, K: { T, NEAR, FAR, POCKET, EYE, HX, HY, SPEED } });
+  LT.Sim = Sim; Object.assign(LT, { basis, where, clamp, K: { T, NEAR, FAR, POCKET, EYE, HX, HY, SPEED, ZOOM } });
 })();

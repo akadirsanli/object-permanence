@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>LATENT</title>
-<meta name="claude:search" content="LATENT is a first-person puzzle game in the browser about taking photographs. A picture holds a place and a moment: put it down and the place appears in front of you, or step inside and go back to when it was taken. Eight frames of film in a rainy neon city, with walking, jumping, long exposures, a lens that sees 1989, negatives that cut tunnels, and a story told over the radio. Plays with mouse and keyboard, touch or gamepad.">
+<meta name="claude:search" content="LATENT is a first-person puzzle game in the browser about taking photographs. A picture holds a place and a moment: put it down and the place appears in front of you, or step inside and go back to when it was taken. Eight frames of film in a rainy neon city, with walking, jumping, crouching, zoom, long exposures, a lens that sees 1989, negatives that cut tunnels, and a story told over the radio. Plays with mouse and keyboard, touch or gamepad.">
 <meta name="description" content="A first-person puzzle game about photographs. Put a picture down and the place comes to you. Step into it and you go to its moment.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050507">
@@ -15,7 +15,7 @@
 
 <div id="frame" hidden>
   <i></i><i></i><i></i><i></i>
-  <span id="vfTop"></span><span id="vfLens"></span><span id="vfBulb"></span>
+  <span id="vfTop"></span><span id="vfLens"></span><span id="vfZoom"></span><span id="vfBulb"></span>
 </div>
 <div id="held" hidden><canvas id="heldC" width="512" height="512"></canvas><span id="heldT"></span></div>
 <div id="ghost" hidden><canvas id="ghostC" width="512" height="512"></canvas></div>
@@ -32,7 +32,7 @@
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
   <button type="button" id="tJump">Jump</button><button type="button" id="tCam">Camera</button><button type="button" id="tFire" class="big">Shoot</button>
-  <button type="button" id="tTurn">Turn</button><button type="button" id="tStep">Step in</button><button type="button" id="tDrop">Discard</button><button type="button" id="tLens">1989</button><button type="button" id="tNeg">Negative</button><button type="button" id="tUndo">Undo</button>
+  <button type="button" id="tLow">Crouch</button><button type="button" id="tZoom">Zoom</button><button type="button" id="tTurn">Turn</button><button type="button" id="tStep">Step in</button><button type="button" id="tDrop">Discard</button><button type="button" id="tLens">1989</button><button type="button" id="tNeg">Negative</button><button type="button" id="tUndo">Undo</button>
 </div>
 
 <section id="card" hidden><b id="cardN"></b><h2 id="cardT"></h2></section>
@@ -48,10 +48,11 @@
 </main>
 
 <section id="pause" class="sheet" hidden><h2>Paused</h2><nav><button id="pGo" type="button" class="big">Carry on</button><button id="pRe" type="button">Start this part again</button><button id="pFrames" type="button">Frames</button><button id="pSet" type="button">Settings</button><button id="pQuit" type="button">Title screen</button></nav>
-  <table><tbody><tr><td>W A S D</td><td>walk</td><td>Right mouse, C</td><td>raise the camera</td></tr><tr><td>Space</td><td>jump</td><td>Click</td><td>shoot, put a print down</td></tr><tr><td>1 to 5, wheel</td><td>hold a print up</td><td>Q E</td><td>turn it</td></tr><tr><td>Z</td><td>undo</td><td>F</td><td>step into it</td></tr><tr><td>R</td><td>start this part again</td><td>X</td><td>throw it away</td></tr></tbody></table></section>
+  <table><tbody><tr><td>W A S D</td><td>walk</td><td>Right mouse, C</td><td>raise the camera</td></tr><tr><td>Space</td><td>jump</td><td>Click</td><td>shoot, put a print down</td></tr><tr><td>Ctrl or Shift</td><td>crouch</td><td>Wheel, + and -</td><td>zoom the camera</td></tr><tr><td>1 to 5, wheel</td><td>hold a print up</td><td>Q E, tap or hold</td><td>turn the camera or the print</td></tr><tr><td>Z</td><td>undo</td><td>F</td><td>step into it</td></tr><tr><td>R</td><td>start this part again</td><td>X</td><td>throw it away</td></tr></tbody></table></section>
 <section id="frames" class="sheet" hidden><h2>The roll</h2><div id="strip"></div><nav><button id="fBack" type="button">Back</button></nav></section>
 <section id="settings" class="sheet" hidden><h2>Settings</h2>
-  <label>Sound<input id="sVol" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="sSens" type="range" min="0.3" max="2.5" step="0.1"></label><label>Picture quality<input id="sQual" type="range" min="0.4" max="1.2" step="0.1"></label><label>Invert up and down<input id="sInv" type="checkbox"></label><label>Head movement<input id="sBob" type="checkbox"></label>
+  <label>Sound<input id="sVol" type="range" min="0" max="1" step="0.05"></label><label>Look speed<input id="sSens" type="range" min="0.3" max="2.5" step="0.1"></label><label>Brightness<input id="sBright" type="range" min="0.6" max="1.8" step="0.1"></label><label>Picture quality<input id="sQual" type="range" min="0.4" max="1.2" step="0.1"></label><label>Invert up and down<input id="sInv" type="checkbox"></label><label>Head movement<input id="sBob" type="checkbox"></label>
+  <label>Full screen<input id="sFull" type="checkbox"></label>
   <nav><button id="sBack" type="button">Back</button></nav></section>
 
 <section id="end" hidden><div id="paper"><canvas id="endC" width="1024" height="1024"></canvas></div><p id="endCap" aria-live="polite"></p><div id="endCard" hidden><h1>LATENT</h1><p><b>latent image</b>, <i>n.</i> The picture that is already on the film, before anyone has developed it.</p><p id="endStat"></p><button id="eGo" type="button" class="big">Back to the title</button></div></section>

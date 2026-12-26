@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), path = require('path'), root = path.resolve(__dirname, '..');
 const LIST = [
   ['held', 0, [0, 0, -5], async p => { await p.at([13.5, 0, -5]); await p.key('c'); await p.key('Enter'); await p.at([0, 0, -5]); await p.key('1'); }],
-  ['moment', 2, 0, async p => { await p.at([12, 0, -15, -90], 6.35); await p.key('c'); await p.run(0.12); }],
+  ['moment', 2, 0, async p => { await p.at([12, 0, -15, -90], 6.75); await p.key('c'); await p.run(0.12); }],
   ['then', 5, 0, async p => { await p.at([0, 0, -5]); await p.key('c'); await p.key('t'); }],
   ['exposure', 4, 0, async p => { await p.section(1, [-12, 0, -45.4], 0.62); await p.key('c'); await p.page.keyboard.down('Enter'); await p.run(1.75); }],
 ];

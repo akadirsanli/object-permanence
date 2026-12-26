@@ -24,21 +24,25 @@ Open `index.html` in a browser with WebGL 2. There is nothing to install. `node 
 | | Mouse and keyboard | Gamepad |
 |---|---|---|
 | Walk, jump | W A S D, Space | Left stick, A |
+| Crouch | Ctrl or Shift | Left stick click |
 | Raise the camera | Right mouse or C | Left trigger |
+| Zoom the camera | Wheel, or + and - | Bumpers |
 | Shoot, put a print down | Click | Right trigger |
 | Hold a print up | 1 to 5, or the wheel | Bumpers |
-| Turn it | Q, E | X |
+| Turn the camera or the print | Q, E: tap for 15°, hold to turn freely | X |
 | Step into it | F | Y |
 | Throw it away | X | B |
 | Undo, start the part again | Z, R | B, menu |
 | Old lens, negative | T, N | D-pad up, down |
-| Hint | H | View |
+| Hint | H, twice for the whole answer | View |
+
+Browsers close a tab on Ctrl+W. The game goes full screen so that Ctrl and W are safe together in Chrome and Edge; elsewhere, crouch with Shift.
 
 On a phone or tablet the left side of the screen walks, the right side looks, and there are buttons for the rest.
 
 ## What film can hold
 
-Lit, coloured things can be photographed, and putting a print down cuts them away to make room. The viewfinder shows them in colour. Black structure doesn't take light: it can't be photographed and nothing cuts it. Later frames add moving things, long exposures, a lens that only sees 1989, and negatives, which remove what a photograph would have added.
+Lit, coloured things can be photographed, and putting a print down cuts them away to make room. The viewfinder shows them in colour, and a print held up shows exactly what will appear and where. Stone can't be photographed and nothing cuts it. A close-up makes things wider and taller than they were. Later frames add moving things, long exposures, a lens that only sees 1989, and negatives, which remove what a photograph would have added. Whatever you put down in 1989 is still there in the present, turned to stone.
 
 ## How it works
 
@@ -53,7 +57,7 @@ No libraries, models, images or sound files. The only assets are two typefaces.
 | `js/audio.js` | The soundtrack and every sound, synthesised as you play |
 | `js/game.js` | Input, prints, menus, story |
 
-A photograph is the part of the world inside the camera's view, cut out with five planes and stored relative to the lens, plus the state of everything at that instant.
+A photograph is the part of the world inside the camera's view, cut out with six planes and stored relative to the lens, plus the state of everything at that instant.
 
 ```
 node test/solve.js     # solves every frame against the real rules

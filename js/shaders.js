@@ -81,6 +81,7 @@ void main(){
   }
   for(int i=0;i<uLN;i++){vec3 d=uLP[i].xyz-vP;float q=dot(d,d),l=sqrt(q);d/=l;float a=1./(.8+q)*smoothstep(26.,8.,l),nl=max(dot(N,d)*.85+.15,0.)*step(-.02,dot(normalize(vN),d));L+=uLC[i]*a*nl;vec3 h=normalize(V+d);S+=uLC[i]*a*nl*pow(max(dot(N,h),0.),mix(500.,10.,rough))*mix(5.,.2,rough);}
   if(vM.z>.5&&!wrong)L+=.10; // things that can be photographed never go quite dark
+  if(m==1&&vM.z>.5){L=L/(1.+.42*max(L.r,max(L.g,L.b)));float g=dot(C,vec3(.3,.59,.11));C=max(mix(vec3(g),C,1.18),vec3(0.));} // paint keeps its colour in bright light
   vec3 c=C*L+S*(refl+.02)*4.+E;
   o0=vec4(min(c,vec3(60.)),1.);
   o1=vec4(oct(N),refl,rough+(vM.z>.5?2.:0.));
@@ -137,7 +138,7 @@ void main(){
   /* uMode: 0 eye, 1 viewfinder, 2 print. uFrame: half size of the picture in
      units of half the screen. */
   const POST_FS = H + NOISE + `
-in vec2 vUv;out vec4 o;uniform sampler2D uCol,uBloom,uNor;uniform vec2 uFrame,uPx;uniform float uTime,uMode,uK,uNeg,uExp,uMono,uBulb,uFade,uWarm,uHurt;
+in vec2 vUv;out vec4 o;uniform sampler2D uCol,uBloom,uNor;uniform vec2 uFrame,uPx;uniform float uTime,uMode,uK,uNeg,uExp,uMono,uBulb,uFade,uWarm,uRoll;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
   vec2 p=vUv*2.-1.;float r=dot(p,p);vec2 ca=p*r*.0011*(uMode>1.5?.6:1.);
@@ -147,15 +148,15 @@ void main(){
   float l=dot(c,vec3(.3,.59,.11));
   c=mix(c,vec3(l),uMono*(1.-smoothstep(.12,.3,c.r-max(c.g,c.b))));
   c=mix(c,c*vec3(1.04,1.,.93)+vec3(.02,.012,.0),uWarm);
-  vec2 a=abs(p)/uFrame;float in_=step(max(a.x,a.y),1.);float vf=uMode>1.5?1.:uMode*in_;
-  c=mix(c,mix(vec3(l)*mix(vec3(.55),vec3(.72,.58,.40),uWarm)+vec3(.018,.02,.026),c*1.06,lit),vf*uK);
-  if(uMode>.5&&uMode<1.5)c*=mix(mix(1.,.26,uK),1.,in_);
+  vec2 f=p/uFrame;f=vec2(cos(uRoll)*f.x+sin(uRoll)*f.y,cos(uRoll)*f.y-sin(uRoll)*f.x);vec2 a=abs(f);if(uMode>2.5&&max(a.x,a.y)>1.)discard;float in_=step(max(a.x,a.y),1.);float vf=uMode>1.5&&uMode<2.5?1.:min(uMode,1.)*in_;
+  c=mix(c,mix(vec3(l)*mix(vec3(.62),vec3(.80,.65,.46),uWarm)+vec3(.018,.02,.026),c*1.06,lit),vf*uK);
+  if(uMode>.5&&uMode<1.5)c*=mix(mix(1.,.42,uK),1.,in_);
   if(uNeg>.5&&vf>.5){float n=1.-l;c=mix(vec3(n)*vec3(1.,.72,.46)*.42,mix(1.-c,vec3(1.,.93,.84)*n,.35),lit);}
   c*=1.-uBulb*.35*vf;
   float g=h2(gl_FragCoord.xy+fract(uTime*3.7)*719.)-.5;c+=g*(uMode>1.5?.05:.034)*(1.15-l);
   c*=1.-.30*smoothstep(.5,2.2,r)*(uMode>1.5?.7:1.);
   c=mix(c,vec3(1.,.97,.92),uFade);
-  o=vec4(c,1.);
+  o=vec4(c,lit);
 }`;
   LT.GLSL = { QUAD, SCENE_VS, SCENE_FS, SHADOW_VS, SHADOW_FS, AIR_FS, DOWN_FS, UP_FS, POST_FS };
 })();
