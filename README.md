@@ -2,6 +2,10 @@
 
 A first-person puzzle game about photographs, for the browser.
 
+## ▶ [Play it in your browser](https://akadirsanli.github.io/object-permanence/)
+
+**https://akadirsanli.github.io/object-permanence/** (GitHub Pages, always the latest version of `main`)
+
 A photograph is a place and a moment, and in here you can use it as either one.
 
 - **Put it down**, and the place in the picture appears in front of you, as solid as it was.
@@ -17,9 +21,11 @@ You are inside the last roll of a missing photographer, Ines Vale. Eight frames 
 
 ![A long exposure turns a climbing platform into a ramp](docs/exposure.jpg)
 
-## Play
+## How to play
 
-Open `index.html` in a browser with WebGL 2. There is nothing to install. `node build.js` packs the whole game into a single `latent.html`.
+The quickest way is the [GitHub Pages link](https://akadirsanli.github.io/object-permanence/). There is nothing to install; you need a browser with WebGL 2.
+
+To run it from your own copy, download the repository and open `index.html`. `node build.js` packs the whole game into a single `latent.html`.
 
 | | Mouse and keyboard | Gamepad |
 |---|---|---|
