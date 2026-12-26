@@ -69,8 +69,8 @@
     setZoom(z) { this.zoom = clamp(z, 1, ZOOM); }
     other() { return this.st.era === 'now' ? 'then' : 'now'; }
     copy(st) { return { lit: { now: st.lit.now, then: st.lit.then }, lights: { now: st.lights.now, then: st.lights.then }, dead: new Set(st.dead), era: st.era, t: st.t, section: st.section }; }
-    mark() { return { st: this.copy(this.st), pos: this.pos.slice(), yaw: this.yaw, pitch: this.pitch, low: this.low }; }
-    recall(m, keep) { const sec = this.st.section; this.st = this.copy(m.st); if (keep) this.st.section = sec; this.pos = m.pos.slice(); this.yaw = m.yaw; this.pitch = m.pitch; this.low = m.low; this.hy = m.low ? LOW_HY : HY; this.vel = [0, 0, 0]; this.safe = m.pos.slice(); this.grounded = true; this.version++; }
+    mark() { return { st: this.copy(this.st), pos: this.pos.slice(), yaw: this.yaw, pitch: this.pitch, low: this.low, safe: this.safe.slice() }; }
+    recall(m, keep) { const sec = this.st.section; this.st = this.copy(m.st); if (keep) this.st.section = sec; this.pos = m.pos.slice(); this.yaw = m.yaw; this.pitch = m.pitch; this.low = m.low; this.hy = m.low ? LOW_HY : HY; this.vel = [0, 0, 0]; this.want = 0; this.safe = m.safe.slice(); this.grounded = true; this.version++; }
 
     /* ---------- what is solid right now ---------- */
     blackHere(b, era) { return (!b.era || b.era === (era || this.st.era)) && (b.seal === undefined || this.st.section > b.seal) && (b.until === undefined || this.st.section <= b.until); }
@@ -164,9 +164,9 @@
       let moved = 0;
       if (this.exposing) { this.exposing.len += dt; } else moved = this.walk(dt, inp || {});
       const L = this.level, p = this.pos;
-      if (p[1] < L.killY) { this.pos = this.safe.slice(); this.vel = [0, 0, 0]; this.emit('fell'); }
+      if (p[1] < L.killY) { this.pos = this.safe.slice(); this.vel = [0, 0, 0]; this.want = this.coyote = 0; this.emit('fell'); }
       const next = L.sections[this.st.section + 1];
-      if (next && this.st.era === 'now' && next.at(p)) { this.st.section++; this.st.t = 0; this.photos = []; this.stack = []; this.version++; this.check = this.mark(); this.emit('scan', this.st.section); }
+      if (next && this.st.era === 'now' && next.at(p)) { this.st.section++; this.st.t = 0; this.safe = next.door.slice(); this.photos = []; this.stack = []; this.version++; this.check = this.mark(); this.emit('scan', this.st.section); }
       const x = L.exit; if (x && this.st.era === 'now' && Math.abs(p[0] - x[0]) < 1.1 && Math.abs(p[2] - x[2]) < 0.6 && Math.abs(p[1] - x[1]) < 1.5) { this.done = true; this.emit('exit'); }
       return moved;
     }
@@ -212,8 +212,9 @@
 
     save() { this.stack.push({ m: this.mark(), photos: this.photos.slice() }); if (this.stack.length > 40) this.stack.shift(); }
     undo() { const s = this.stack.pop(); if (!s) { this.emit('nothing'); return false; } this.recall(s.m); this.photos = s.photos; this.emit('undo'); return true; }
-    restart() { this.recall(this.check); this.photos = []; this.stack = []; this.exposing = null; this.emit('restart'); }
-    drop(i) { const p = this.photos.splice(i, 1)[0]; if (p) this.emit('drop', p); }
+    /* Undo works after this too: R sits next to the keys you walk with. */
+    restart() { this.exposing = null; this.save(); this.recall(this.check); this.photos = []; this.emit('restart'); }
+    drop(i) { if (!this.photos[i]) return; this.save(); this.photos = this.photos.slice(); const p = this.photos.splice(i, 1)[0]; if (p) this.emit('drop', p); }
 
     /* Put the picture down, turned by an angle: this part of the world
        becomes that one. */

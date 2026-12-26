@@ -3,9 +3,11 @@
   'use strict';
   const LT = globalThis.LT, $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), manual = Q.has('manual');
   const KEY = 'latent', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
-  const S = Object.assign({ reached: 0, last: 0, vol: 0.8, sens: 1, qual: 1, inv: false, bob: true, bright: 1, full: true, shots: 0, done: false }, saved), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private window */ } };
+  const S = Object.assign({ reached: 0, last: 0, vol: 0.8, sens: 1, qual: 1, inv: false, bob: true, bright: 1, full: true, shots: 0, done: false }), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private window */ } };
+  for (const [k_, v] of Object.entries(saved || {})) if (typeof v === typeof S[k_] && (typeof v !== 'number' || Number.isFinite(v))) S[k_] = v; // an old or damaged save must not stop the game
+  for (const k_ of ['reached', 'last']) S[k_] = LT.clamp(Math.round(S[k_]), 0, 7); S.vol = LT.clamp(S.vol, 0, 1); S.sens = LT.clamp(S.sens, 0.1, 5); S.qual = LT.clamp(S.qual, 0.3, 1.2); S.bright = LT.clamp(S.bright, 0.3, 3);
   const audio = new LT.Sound(); audio.vol = S.vol;
-  let gfx, sim, mode = 'title', back = 'title', held = -1, ang = 0, spin = 0, spinT = 0, zoomNow = 1, hintN = 0, low = false, raised = false, k = 0, lens = false, neg = false, bob = 0, bobK = 1, eyeY = 0, stepD = 0, noteT = 0, capQ = [], capT = 0, capOn = false, told = new Set(), fig = null, timer = 0, beepAt = 0, stuckT = 0, locked = false, everLocked = false, rmbAt = 0, lockAt = 0, cardT = 0, landK = 0, prints = new Map(), touching = false, endT = -1, endI = 0, lost = false, leaving = 0;
+  let gfx, sim, mode = 'title', back = 'title', held = -1, ang = 0, spin = 0, spinT = 0, zoomNow = 1, low = false, raised = false, k = 0, lens = false, neg = false, bob = 0, bobK = 1, eyeY = 0, stepD = 0, noteT = 0, capQ = [], capT = 0, capOn = false, told = new Set(), fig = null, timer = 0, beepAt = 0, stuckT = 0, locked = false, everLocked = false, rmbAt = 0, lockAt = 0, cardT = 0, landK = 0, prints = new Map(), touching = false, endT = -1, endI = 0, lost = false, leaving = 0;
   const keys = new Set(), inp = { f: 0, r: 0, jump: false }, stick = { id: null, x: 0, y: 0, f: 0, r: 0 }, lookT = { id: null, x: 0, y: 0 }, pad = {};
   const finale = () => sim.level.meta.finale;
 
@@ -20,6 +22,7 @@
     const l = capQ.shift(); if (!l) return; $('caption').textContent = l; $('caption').classList.add('on'); capOn = true; capT = 1.6 + l.length * 0.052; audio.play('radio');
   }
   function tray() {
+    if (prints.size > 40) { const use = new Set(sim.photos.map(p => p.id)); for (const s of sim.stack) for (const p of s.photos) use.add(p.id); for (const id of prints.keys()) if (!use.has(id)) prints.delete(id); }
     const T = $('tray'); T.textContent = '';
     sim.photos.forEach((p, i) => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'); b.type = 'button'; c.width = c.height = 148; const src = prints.get(p.id); if (src) { const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 148, 148); x.drawImage(src, 0, 0, 148, 148); } n.textContent = i + 1; b.append(c, n); b.setAttribute('aria-label', 'Print ' + (i + 1)); b.className = i === held ? 'on' : ''; b.addEventListener('click', e => { e.stopPropagation(); hold(held === i ? -1 : i); }); T.append(b); });
   }
@@ -67,9 +70,38 @@
   function cycle(d) { const n = sim.photos.length; if (!n) return; hold(((held + d + 1 + (n + 1)) % (n + 1)) - 1); }
   function undo() { hold(-1); raise(false); sim.undo(); }
   function restart() { hold(-1); raise(false); sim.restart(); }
-  function hint() { const h = [].concat(sim.level.sections[Math.min(sim.st.section, sim.level.sections.length - 1)].hint), id = sim.level.index * 10 + sim.st.section; if (hint.id !== id) { hint.id = id; hintN = 0; } const more = hintN < h.length - 1; note(h[Math.min(hintN, h.length - 1)] + (more ? (touching ? '  Tap Hint again for the whole answer.' : '  Press H again for the whole answer.') : ''), more ? 8 : 18); hintN++; }
   function nearCam() { const t = sim.level.tripod; return !!t && Math.hypot(sim.pos[0] - t[0], sim.pos[2] - t[2]) < 2.4 && Math.abs(sim.pos[1] - t[1]) < 1.5; }
   function startTimer() { if (timer || !nearCam()) return; timer = 10; beepAt = 10; note('Ten seconds. Stand on the mark.', 5); audio.play('pick'); }
+
+  /* The first press is a nudge. The next ones go through the solution a step
+     at a time, and a step ticks itself off when it is done. */
+  const help = { id: -1, n: -1, on: 0, pin: 0, done: false }, room = () => LT.HINTS[sim.level.index][sim.st.section], words = t => t.replace(/\[([^|\]]+)\|([^\]]+)\]/g, (_, a, b) => (touching ? b : a));
+  function helpAt() { const id = sim.level.index * 10 + sim.st.section; if (help.id !== id) { help.id = id; help.n = -1; help.on = help.pin = 0; help.done = false; $('hint').classList.remove('on'); } return room(); }
+  function hint() {
+    if (mode !== 'play') return; const h = helpAt(); if (help.on > 0 || help.done) { help.n = help.n + 1 >= h.steps.length ? 0 : help.n + 1; help.done = false; } if (help.n < 0) { if (help.seen === help.id && help.on <= 0) help.n = 0; help.seen = help.id; } stuckT = Math.min(stuckT, 0); showHint();
+  }
+  function showHint() {
+    const h = room(), q = h.steps[help.n], last = help.n === h.steps.length - 1, H = touching ? 'Hint' : 'H'; $('hint').className = 'on' + (help.done ? ' done' : ''); $('hintN').textContent = q ? `Step ${help.n + 1} of ${h.steps.length}` : 'A nudge'; const T = $('hintT'); T.textContent = ''; for (const w of (q ? q.t : h.nudge).split(/(\[[^\]]+\])/)) { if (w[0] === '[') { const e = document.createElement('em'); e.textContent = words(w); T.append(e); } else T.append(w); }
+    $('hintK').textContent = help.done ? (last ? 'Done.' : `Done. ${H} for the next step.`) : !q ? `${H} again to be shown how, step by step.` : last ? `${H} to go back to the first step.` : `Did that already? ${H} for the next step.`; help.on = help.done ? 6 : q ? 40 : 14; help.pin = q && !help.done ? 150 : 0;
+  }
+  function did(what) { const q = help.id === sim.level.index * 10 + sim.st.section && help.n >= 0 && !help.done && room().steps[help.n]; if (q && q.do === what) { help.done = true; showHint(); } }
+  function helpStep(dt) {
+    const h = helpAt(), q = h.steps[help.n]; if (help.on > 0 && (help.on -= dt) <= 0) $('hint').classList.remove('on'); if (help.pin > 0) help.pin -= dt;
+    if (q && q.do === 'go' && !help.done && sim.grounded && Math.hypot(sim.pos[0] - q.at[0], sim.pos[2] - q.at[2]) < 1.2 && Math.abs(sim.pos[1] - q.at[1]) < 1.2) did('go');
+    const l = sim.level.sections[sim.st.section].lost; if (l && !l.said && l.when(sim)) { l.said = true; note(words(l.text), 12); } else if (l && l.said && !l.when(sim)) l.said = false;
+  }
+  /* A mark on the spot to stand on. Once you're there, a mark on what to aim at. */
+  function pins(e, yaw, pitch, tan) {
+    const q = mode === 'play' && help.pin > 0 && help.id === sim.level.index * 10 + sim.st.section && room().steps[help.n], P = $('pin'); if (!q || !q.at) { P.hidden = true; return; }
+    const there = Math.hypot(sim.pos[0] - q.at[0], sim.pos[2] - q.at[2]) < 0.9 && Math.abs(sim.pos[1] - q.at[1]) < 1.2; if (there && !q.aim) { P.hidden = true; return; }
+    const b = LT.basis(yaw, pitch, 0); let v, text = q.do === 'go' ? 'Go here' : 'Stand here', now = false;
+    if (there) {
+      v = LT.basis(q.aim[0] * Math.PI / 180, q.aim[1] * Math.PI / 180, 0).f; text = 'Aim here';
+      if (q.beat && raised) { const [p, t, len] = q.beat, x = sim.exposing, w = p ? (((t - sim.st.t) % p) + p) % p : Math.max(0, t - sim.st.t); if (x && len) { now = x.len >= len - 0.12; text = now ? 'Let go' : 'Hold'; } else { now = w < 0.12 || (p > 0 && w > p - 0.4) || (!p && w === 0); text = now ? 'Now' : 'In ' + Math.ceil(w); } }
+    } else v = [q.at[0] - e[0], q.at[1] + 0.1 - e[1], q.at[2] - e[2]];
+    const z = v[0] * b.f[0] + v[1] * b.f[1] + v[2] * b.f[2]; let x = (v[0] * b.r[0] + v[1] * b.r[1] + v[2] * b.r[2]) / tan[0], y = (v[0] * b.u[0] + v[1] * b.u[1] + v[2] * b.u[2]) / tan[1]; const m = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72, 1e-6), out = z <= 0.01 || m > z; if (out) { x /= m; y /= m; } else { x /= z; y /= z; }
+    P.hidden = false; P.className = (there ? 'aim' : 'spot') + (out ? ' out' : '') + (now ? ' now' : ''); P.style.transform = `translate(${((x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - y) / 2 * innerHeight).toFixed(1)}px)`; const T = there ? text : `${text}, ${Math.max(1, Math.round(Math.hypot(v[0], v[1] + 1.5, v[2])))} m`; if ($('pinT').textContent !== T) $('pinT').textContent = T; if (out) $('pinA').style.transform = `rotate(${Math.atan2(x * innerWidth, y * innerHeight)}rad)`;
+  }
 
   /* ---------- what the rules report ---------- */
   function events() {
@@ -77,9 +109,11 @@
       case 'jump': audio.play('jump'); break; case 'land': audio.play('land', data); landK = Math.min(0.12, Math.abs(data) * 0.011); break; case 'fell': audio.play('fell'); blink('shut'); break;
       case 'full': note('Your pocket is full. Throw one away with X while you hold it up.'); audio.play('no'); break;
       case 'crowded': note('No room. You would be standing inside something.'); audio.play('no'); break; case 'nothing': audio.play('no'); break;
-      case 'place': sim.placed = true; hold(-1); audio.play('place'); audio.drop(); break;
-      case 'enter': sim.entered = true; lens = false; hold(-1); eyeY = sim.eye()[1]; break;
-      case 'undo': case 'restart': audio.play('undo'); blink('shut'); tray(); eyeY = sim.eye()[1]; break;
+      case 'shot': did('shoot'); break;
+      case 'place': did('put'); sim.placed = true; hold(-1); audio.play('place'); audio.drop(); break;
+      case 'enter': did('enter'); sim.entered = true; lens = false; hold(-1); eyeY = sim.eye()[1]; break;
+      case 'restart': if (help.n > 0) { help.n = 0; help.done = false; help.on = help.pin = 0; $('hint').classList.remove('on'); } note(touching ? 'Back to the start of this part. Undo takes that back.' : 'Back to the start of this part. Z takes that back.', 4); // falls through
+      case 'undo': audio.play('undo'); blink('shut'); tray(); eyeY = sim.eye()[1]; break;
       case 'drop': hold(-1); audio.play('pick'); break;
       case 'scan': audio.play('scan'); hold(-1); raise(false); blink('white'); stuckT = 0; break;
       case 'exit': audio.play('exit'); leaving = 1; blink('white'); break;
@@ -88,15 +122,15 @@
 
   /* ---------- going from frame to frame ---------- */
   function load(i, quiet) {
-    sim = new LT.Sim(LT.loadLevel(i)); prints.clear(); told.clear(); capQ = []; capT = 0.9; capOn = false; $('caption').classList.remove('on'); held = -1; raised = false; lens = neg = false; timer = 0; stuckT = 0; k = 0; leaving = 0; helpKeys.s = null; noteT = 0; $('note').classList.remove('on'); show('held', false); show('frame', false); busy();
+    sim = new LT.Sim(LT.loadLevel(i)); prints.clear(); told.clear(); capQ = []; capT = 0.9; capOn = false; $('caption').classList.remove('on'); held = -1; raised = false; lens = neg = false; timer = 0; stuckT = 0; k = 0; leaving = 0; helpKeys.s = null; noteT = 0; $('note').classList.remove('on'); help.id = -1; helpAt(); show('held', false); show('frame', false); busy();
     gfx.level(sim); fig = null; eyeY = sim.eye()[1]; audio.scene(i, sim.level.look.rain, i === 7 ? 1 : 0); audio.attach(sim.level.movers.filter(m => m.sound)); tray();
     if (!quiet) { S.last = i; S.reached = Math.max(S.reached, i); keep(); }
   }
   function start(i) {
-    audio.start(); audio.startMusic(0.6); load(i); low = false; const m = sim.level.meta; $('cardN').textContent = m.frame; $('cardT').textContent = m.name; show('cardT', !!m.name); $('card').className = ''; show('card', true); cardT = 1.9; setMode('play');
+    audio.start(); audio.startMusic(0.6); load(i); low = false; $('tLow').className = ''; const m = sim.level.meta; $('cardN').textContent = m.frame; $('cardT').textContent = m.name; show('cardT', !!m.name); $('card').className = ''; show('card', true); cardT = 1.9; setMode('play');
   }
   function setMode(m) {
-    mode = m; for (const id of ['title', 'pause', 'frames', 'settings', 'end']) show(id, m === id); const play = m === 'play'; show('hud', play); show('dot', play); show('touch', play && touching); if (!play) keys.clear();
+    mode = m; for (const id of ['title', 'pause', 'frames', 'settings', 'end']) show(id, m === id); const play = m === 'play'; show('hud', play); show('dot', play); show('touch', play && touching); if (!play) { keys.clear(); spin = 0; inp.jump = false; $('pin').hidden = true; }
     if (play) { stick.id = lookT.id = null; stick.f = stick.r = 0; $('stick').style.display = 'none'; lock(); fullscreen(); } else if (document.pointerLockElement) document.exitPointerLock(); audio.hush(m === 'pause' || ((m === 'settings' || m === 'frames') && back === 'pause'));
     const f = { title: 'mGo', pause: 'pGo', frames: 'fBack', settings: 'sBack' }[m]; if (f && !touching) $(f).focus({ preventScroll: true });
     if (m === 'title') $('mGo').textContent = S.last > 0 && !S.done ? 'Go back in, frame ' + LT.LEVELS[S.last].frame : 'Go in';
@@ -146,7 +180,7 @@
       switch (c) { case 'Space': inp.jump = true; break; case 'KeyC': if (held >= 0) hold(-1); raise(!raised); break; case 'Enter': fireDown(); break; case 'KeyQ': spinOn(1); break; case 'KeyE': spinOn(-1); break; case 'Equal': case 'NumpadAdd': zoomBy(0.25); break; case 'Minus': case 'NumpadSubtract': zoomBy(-0.25); break; case 'KeyF': if (sim.level.camera === false) startTimer(); else stepIn(); break; case 'KeyX': if (held >= 0) { const i = held; sim.drop(i); } break; case 'KeyZ': undo(); break; case 'KeyR': restart(); break; case 'KeyH': hint(); break; case 'KeyT': lensKey(); break; case 'KeyN': negKey(); break; case 'Escape': case 'KeyP': pause(); break; }
     });
     addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Enter') fireUp(); if (e.code === 'KeyQ') spinOff(1); if (e.code === 'KeyE') spinOff(-1); });
-    addEventListener('beforeunload', e => { if (mode === 'play' && !manual) { e.preventDefault(); e.returnValue = ''; } });
+    addEventListener('beforeunload', e => { if (mode === 'play' && !manual && !lost) { e.preventDefault(); e.returnValue = ''; } });
     addEventListener('blur', () => { keys.clear(); if (mode === 'play' && !manual) pause(); });
     document.addEventListener('visibilitychange', () => { if (audio.ok) document.hidden ? audio.c.suspend() : audio.c.resume(); });
     // touch
@@ -183,7 +217,7 @@
     events(); if (!sim || leaving > 0) return;
     if (sim.grounded) { stepD += went; bob += went * 2.1; if (stepD > 2.1) { stepD = 0; audio.play('step'); } }
     const still = raised || held >= 0 ? 0 : S.bob ? 1 : 0; bobK += (still * Math.min(1, went / dt / 5.5) - bobK) * Math.min(1, dt * 10); landK *= Math.exp(-dt * 9); zoomNow += ((raised ? sim.zoom : 1) - zoomNow) * Math.min(1, dt * 16); if (Math.abs(zoomNow - (raised ? sim.zoom : 1)) < 0.004) zoomNow = raised ? sim.zoom : 1; k += ((raised ? 1 : 0) - k) * Math.min(1, dt * 14); if (k < 0.01 && !raised) k = 0; const ey = sim.eye()[1]; eyeY = held >= 0 || raised ? eyeY + (ey - eyeY) * Math.min(1, dt * 30) : eyeY + (ey - eyeY) * Math.min(1, dt * (sim.grounded ? 16 : 60)); if (Math.abs(eyeY - ey) > 0.6) eyeY = ey + Math.sign(eyeY - ey) * 0.6;
-    if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on'); captions(dt); helpKeys(); gfx.tick(sim.st.t);
+    if (noteT > 0 && (noteT -= dt) <= 0) $('note').classList.remove('on'); captions(dt); helpKeys(); helpStep(dt); gfx.tick(sim.st.t);
     sim.level.script.forEach((l, i) => { if (!told.has(i) && l.when(sim)) { told.add(i); say(l.lines); } });
     stuckT += dt; if (stuckT > 100) { stuckT = -120; if (sim.level.camera !== false) note(touching ? 'There is a hint if you want one, top right.' : 'Press H if you want a hint.', 5); }
     audio.loops.forEach((l, i) => { const a = LT.where(l.m, sim.st.t), b = LT.where(l.m, sim.st.t - 0.03), s = l.m.solids[0], d = Math.hypot(...[0, 1, 2].map(q => (s.min[q] + s.max[q]) / 2 + a[q] - sim.eye()[q])), v = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.03; audio.move(i, sim.st.dead.has(l.m) || d > 90 ? 99 : d, v > 200 ? 0 : v); });
@@ -197,18 +231,18 @@
     const cv = gfx.canvas, w = cv.width, h = cv.height, wide = LT.Gfx.tan(w / h), tan = wide.map(v => v / zoomNow), frame = wide.map(v => LT.K.T / v), st = sim.st; let e = sim.eye(), yaw = sim.yaw, pitch = sim.pitch, roll = 0;
     if (mode === 'title') { const t = gfx.time * 0.05; e = [e[0] + Math.sin(t) * 2, e[1] + 0.4 + Math.sin(t * 1.7) * 0.2, e[2] - 1.6 - Math.sin(t * 0.7)]; yaw = Math.sin(t * 0.8) * 0.25 + 0.12; pitch = 0.03; }
     else { e[1] = eyeY - landK + Math.sin(bob * 2) * 0.028 * bobK; e[0] += Math.cos(yaw) * Math.cos(bob) * 0.02 * bobK; e[2] += Math.sin(yaw) * Math.cos(bob) * 0.02 * bobK; roll = Math.cos(bob) * 0.0022 * bobK; }
-    const o = { eye: e, yaw, pitch, roll, tan, w, h, era: st.era, mode: k > 0 ? 1 : 0, k, frame, frameRoll: sim.roll, neg: raised && neg, bulb: sim.exposing && sim.can.bulb ? 1 : 0, extra: raised && !lens ? sim.gathering() : null }; gfx.render(sim, o);
+    const o = { eye: e, yaw, pitch, roll, tan, w, h, era: st.era, mode: k > 0 ? 1 : 0, k, frame, frameRoll: sim.roll, neg: raised && neg, bulb: sim.exposing && sim.can.bulb ? 1 : 0, extra: raised && !lens ? sim.gathering() : null }; gfx.render(sim, o); pins(e, yaw, pitch, tan);
     if (raised && lens && k > 0.5) { const R = LT.K.T / wide[1] * h / 2 * (Math.abs(Math.cos(sim.roll)) + Math.abs(Math.sin(sim.roll))), x0 = Math.max(0, Math.round(w / 2 - R)), y0 = Math.max(0, Math.round(h / 2 - R)), x1 = Math.min(w, Math.round(w / 2 + R)), y1 = Math.min(h, Math.round(h / 2 + R)); gfx.render(sim, Object.assign({}, o, { era: sim.other(), mode: 3, extra: sim.gathering(), scissor: [x0, y0, x1 - x0, y1 - y0] })); }
   }
-  let prev = 0, slowN = 0, fastN = 0, auto = 1; function loop(now) {
-    requestAnimationFrame(loop); if (lost) return; const raw = (now - prev) / 1000, dt = Math.min(0.05, raw); prev = now; if (!(dt > 0)) return; step(dt); if (mode !== 'end') draw();
+  let trips = 0, prev = 0, slowN = 0, fastN = 0, auto = 1; function loop(now) {
+    requestAnimationFrame(loop); if (lost) return; const raw = (now - prev) / 1000, dt = Math.min(0.05, raw); prev = now; if (!(dt > 0)) return; try { step(dt); if (mode !== 'end') draw(); trips = 0; } catch (e) { console.error(e); if (++trips === 3 && mode === 'play') { try { load(sim.level.index); setMode('play'); note('Something went wrong, so this frame starts again.', 6); } catch (x) { console.error(x); } } if (trips > 60) { lost = true; $('failT').textContent = 'Something broke. Reload the page to carry on from this frame.'; show('fail', true); } }
     if (mode === 'play' && raw < 0.4) { if (raw > 0.024) slowN++; else fastN++; if (slowN + fastN > 60) { if (slowN > 34 && auto > 0.5) { auto *= 0.86; if (auto < 0.8) { gfx.steps = 20; } gfx.scale = S.qual * auto; layout(); } slowN = fastN = 0; } }
   }
 
   function boot() {
     try { gfx = new LT.Gfx($('view')); } catch (e) { $('failT').textContent = e.message; show('fail', true); show('title', false); return; }
     gfx.scale = S.qual; gfx.bright = S.bright; if (Q.has('low')) { gfx.scale = 0.4; gfx.samples = 1; gfx.steps = 12; }
-    $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; }); $('view').addEventListener('webglcontextrestored', () => location.reload());
+    $('view').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; $('pin').hidden = true; note('The graphics stopped. Starting them again…', 60); setTimeout(() => location.reload(), 5000); }); $('view').addEventListener('webglcontextrestored', () => location.reload());
     bind(); layout(); load(S.done ? 0 : S.last, true); setMode('title');
     const G = LT.game = { step, draw, start, load, hold, raise, turn, zoomBy, hint, fireDown, fireUp, stepIn, lensKey, negKey, setMode, startTimer, audio, S }; Object.defineProperties(G, { sim: { get: () => sim }, mode: { get: () => mode }, held: { get: () => held }, gfx: { get: () => gfx }, timer: { get: () => timer } });
     if (document.fonts && document.fonts.load) document.fonts.load('92px Michroma').then(() => gfx.signs(sim.level)).catch(() => {});

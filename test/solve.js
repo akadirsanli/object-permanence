@@ -2,7 +2,7 @@
    node test/solve.js */
 'use strict';
 require('../js/csg.js'); require('../js/sim.js'); require('../js/levels.js');
-const { Sim, loadLevel } = globalThis.LT, DT = 1 / 60; let bad = 0;
+const { Sim, loadLevel } = globalThis.LT, DT = 1 / (+process.env.HZ || 60); let bad = 0;
 class Bot {
   constructor(i, pos) { this.s = new Sim(loadLevel(i)); if (pos) { this.s.pos = pos.slice(0, 3); this.settle(); } }
   log(...a) { if (process.env.V) console.log('   ', ...a, '|', this.s.pos.map(v => v.toFixed(2)).join(' '), 's' + this.s.st.section, this.s.st.era, 't' + this.s.st.t.toFixed(1), 'lit' + this.s.st.lit[this.s.st.era].length); return this; }
@@ -25,7 +25,7 @@ class Bot {
   }
   settle() { for (let i = 0; i < 300; i++) { this.s.step(DT, {}); if (this.s.grounded) break; } return this; }
 }
-const check = (n, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + n); if (!ok) bad++; };
+const check = (n, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + n); if (!ok) { bad++; check.bad = bad; } };
 const near = (b, x, z, y) => Math.hypot(b.s.pos[0] - x, b.s.pos[2] - z) < 0.6 && (y === undefined || Math.abs(b.s.pos[1] - y) < 0.3);
 module.exports = { Bot, check, near }; if (require.main !== module) return;
 

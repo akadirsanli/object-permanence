@@ -40,7 +40,7 @@ To run it from your own copy, download the repository and open `index.html`. `no
 | Throw it away | X | B |
 | Undo, start the part again | Z, R | B, menu |
 | Old lens, negative | T, N | D-pad up, down |
-| Hint | H, twice for the whole answer | View |
+| Hint | H: a nudge first, then one step at a time | View |
 
 Browsers close a tab on Ctrl+W. The game goes full screen so that Ctrl and W are safe together in Chrome and Edge; elsewhere, crouch with Shift.
 
@@ -58,7 +58,8 @@ No libraries, models, images or sound files. The only assets are two typefaces.
 |---|---|
 | `js/csg.js` | Convex solids: cutting, moving, sweeping |
 | `js/sim.js` | The rules: walking, collision, photographs, time. Runs without a browser |
-| `js/levels.js` | The eight frames, their hints and the story |
+| `js/levels.js` | The eight frames and the story |
+| `js/hints.js` | The hints, step by step |
 | `js/shaders.js`, `js/gfx.js` | WebGL 2 renderer: wet reflections, haze, rain, neon |
 | `js/audio.js` | The soundtrack and every sound, synthesised as you play |
 | `js/game.js` | Input, prints, menus, story |
@@ -68,6 +69,9 @@ A photograph is the part of the world inside the camera's view, cut out with six
 ```
 node test/solve.js     # solves every frame against the real rules
 node test/play.js      # plays the page in a browser (needs Playwright)
+node test/hints.js     # follows the hints to the letter
+node test/fuzz.js      # plays badly on purpose, against the rules
+node test/monkey.js    # plays badly on purpose, in the page
 node test/shots.js     # retakes the pictures above
 ```
 
